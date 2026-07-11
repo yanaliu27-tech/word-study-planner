@@ -1,0 +1,1845 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>背单词 第一版</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", "微软雅黑", system-ui, sans-serif; margin: 0; padding: 0; background: #f5f7fa; color: #333; line-height: 1.6; }
+  header { background: #2B579A; color: white; padding: 20px; text-align: center; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 8px 0 0; opacity: 0.9; font-size: 14px; }
+  nav { display: flex; justify-content: center; gap: 10px; padding: 15px; background: white; border-bottom: 1px solid #e0e0e0; position: sticky; top: 0; z-index: 10; }
+  nav button { padding: 10px 20px; border: none; background: #eef2f7; color: #2B579A; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s; }
+  nav button:hover, nav button.active { background: #2B579A; color: white; }
+  main { max-width: 1000px; margin: 20px auto; padding: 0 20px 40px; }
+  .page { display: none; background: white; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  .page.active { display: block; }
+  h2 { margin-top: 0; color: #2B579A; font-size: 20px; border-bottom: 2px solid #eef2f7; padding-bottom: 10px; }
+  h3 { color: #1B6B93; font-size: 16px; margin-top: 0; }
+  .card { background: #fafbfc; border: 1px solid #e8ecf1; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; color: #555; }
+  input[type="text"], input[type="number"], input[type="date"], textarea, select { width: 100%; padding: 10px; border: 1px solid #d0d7de; border-radius: 6px; font-size: 14px; font-family: inherit; }
+  textarea { resize: vertical; min-height: 60px; }
+  button.primary { background: #2B579A; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  button.primary:hover { background: #1e4070; }
+  button.secondary { background: #f0f0f0; color: #333; border: 1px solid #ccc; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  button.secondary:hover { background: #e0e0e0; }
+  button.danger { background: #c0392b; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  button.danger:hover { background: #a93226; }
+  button.success { background: #27ae60; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  button.success:hover { background: #219a52; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+  th, td { border: 1px solid #e0e0e0; padding: 10px; text-align: left; }
+  th { background: #2B579A; color: white; font-weight: 600; }
+  tr:nth-child(even) { background: #fafbfc; }
+  tr:hover { background: #f0f4f8; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+  .badge-new { background: #e8f5e9; color: #2e7d32; }
+  .badge-learning { background: #fff3e0; color: #ef6c00; }
+  .badge-learned { background: #e3f2fd; color: #1565c0; }
+  .preview-box { background: #f8fafc; border: 1px dashed #c0c8d0; border-radius: 8px; padding: 16px; margin-top: 16px; }
+  .word-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .word-tag { background: #e8f0fe; color: #2B579A; padding: 4px 10px; border-radius: 4px; font-size: 13px; border: 1px solid #c8d8f0; }
+.library-card { background: white; border: 2px solid #e0e0e0; border-radius: 8px; padding: 14px; margin-bottom: 10px; transition: all 0.15s; }
+.library-card:hover { border-color: #2B579A; }
+.library-card.current { border-color: #27ae60; background: #f8faf8; }
+  .empty-msg { color: #888; font-style: italic; text-align: center; padding: 20px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: #2B579A; color: white; padding: 16px; border-radius: 8px; text-align: center; }
+  .stat-card h3 { margin: 0; font-size: 24px; color: white; }
+  .stat-card p { margin: 4px 0 0; font-size: 12px; opacity: 0.9; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 700px) { .form-row { grid-template-columns: 1fr; } }
+  .file-input { border: 2px dashed #c0c8d0; border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; background: #fafbfc; transition: all 0.2s; }
+  .file-input:hover { border-color: #2B579A; background: #eef2f7; }
+  .file-input input { display: none; }
+  .note { background: #fff8e1; border-left: 4px solid #ffc107; padding: 12px 16px; border-radius: 4px; font-size: 13px; color: #6d5a16; margin-bottom: 16px; }
+  .hidden { display: none; }
+  .speak-btn { background: #e3f2fd; color: #1565c0; border: 1px solid #90caf9; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 13px; margin-left: 6px; vertical-align: middle; }
+  .speak-btn:hover { background: #bbdefb; }
+  .dict-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
+  .dict-item { background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 8px; }
+  .dict-item:hover { border-color: #2B579A; box-shadow: 0 2px 6px rgba(43,87,154,0.1); }
+  .dict-item.selected { background: #e8f5e9; border-color: #27ae60; }
+  .dict-item input[type="checkbox"] { cursor: pointer; width: 18px; height: 18px; accent-color: #27ae60; }
+  .dict-item label { cursor: pointer; flex: 1; margin: 0; font-weight: 500; }
+  .dict-item .phonetic { font-size: 12px; color: #888; display: block; margin-top: 2px; }
+  .dict-item .meaning { font-size: 12px; color: #666; display: block; margin-top: 2px; }
+  .level-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .level-filter button { padding: 6px 14px; border: 1px solid #d0d7de; background: white; border-radius: 20px; cursor: pointer; font-size: 13px; }
+  .level-filter button.active { background: #2B579A; color: white; border-color: #2B579A; }
+  .search-box { margin-bottom: 12px; }
+  .search-box input { width: 100%; max-width: 400px; padding: 10px 14px; border: 1px solid #d0d7de; border-radius: 6px; font-size: 14px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 24px; border-radius: 6px; font-size: 14px; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  /* ========== 打印/PDF 样式 ========== */
+  #print-area { display: none; }
+  @media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    body * { visibility: hidden; }
+    #print-area, #print-area * { visibility: visible; }
+    #print-area { position: absolute; left: 0; top: 0; width: 100%; display: block !important; }
+    .print-page { width: 100%; padding: 0; }
+    .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .print-table th, .print-table td { border: 1px solid #999; padding: 0; vertical-align: middle; }
+    .print-table th { background: #2B579A !important; color: white !important; text-align: center; padding: 4px 2px; font-size: 11px; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .cell-center { text-align: center; vertical-align: middle; font-size: 12px; padding: 4px 2px; }
+    .cell-left { text-align: left; vertical-align: middle; font-size: 12px; padding: 4px 6px; }
+    .cell-check { text-align: center; vertical-align: middle; font-size: 16px; }
+    .lines-box { position: relative; height: 42px; width: 100%; overflow: hidden; }
+    .line-guide { position: absolute; left: 0; right: 0; height: 0.5pt; border-top: 0.5pt solid #ccc; }
+    .line-guide.base { border-color: #999; border-top-width: 0.8pt; }
+    .line-guide.top { top: 0; }
+    .line-guide.upper { top: 33.333%; border-color: #ddd; }
+    .line-guide.middle { top: 66.666%; border-color: #ddd; }
+    .line-guide.base { border-color: #999; border-top-width: 0.8pt; bottom: 0; top: auto; }
+    .word-text { position: absolute; bottom: 6px; left: 4px; font-size: 15px; font-family: 'Times New Roman', Georgia, serif; line-height: 1; }
+    .print-title { text-align: center; font-size: 18px; font-weight: bold; color: #2B579A; margin-bottom: 4px; }
+    .print-subtitle { text-align: center; font-size: 10px; color: #666; margin-bottom: 12px; }
+    .print-section-title { font-size: 14px; font-weight: bold; color: #1B6B93; margin: 12px 0 4px; }
+    .answer-section { margin-top: 16px; }
+    .page-break { page-break-before: always; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧠 背单词</h1>
+  <p>第一版 | 背和默写在纸上完成，程序负责生成每日可打印的任务表</p>
+</header>
+
+<nav>
+  <button class="active" onclick="App.showPage('vocab')">📚 词库管理</button>
+  <button onclick="App.showPage('dict')">📖 内置词典</button>
+  <button onclick="App.showPage('plan')">📅 计划生成</button>
+  <button onclick="App.showPage('schedule')">📋 查看计划</button>
+</nav>
+
+<main>
+
+<!-- 词库管理页面 -->
+<section id="page-vocab" class="page active">
+  <h2>词库管理</h2>
+
+  <div class="stats">
+    <div class="stat-card"><h3 id="stat-total">0</h3><p>总单词</p></div>
+    <div class="stat-card"><h3 id="stat-new">0</h3><p>新单词</p></div>
+    <div class="stat-card"><h3 id="stat-learning">0</h3><p>学习中</p></div>
+    <div class="stat-card"><h3 id="stat-learned">0</h3><p>已掌握</p></div>
+  </div>
+
+  <div class="card" id="current-library-info" style="background:#e8f0fe;">
+    <h3>📚 当前词库</h3>
+    <div id="library-list"></div>
+    <div class="actions" style="margin-top:12px; border-top:1px solid #c8d8f0; padding-top:12px;">
+      <button class="danger" onclick="App.fullReset()" style="background:#8B0000;">⚠️ 完全重置（清除所有数据）</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📥 导入词库</h3>
+    <p style="font-size:13px;color:#666;margin-top:0;">
+      支持 Excel (.xlsx/.xls) 或 CSV (.csv) 格式。<br>
+      文件需包含列：<b>word</b>（单词）、<b>phonetic</b>（音标，可选）、<b>partOfSpeech</b>（词性，可选）、<b>meaning</b>（释义）、<b>example</b>（例句，可选）<br>
+      <span style="color:#c0392b;">⚠️ 建议用 .xlsx 格式导入，CSV 中文容易乱码。如果用 CSV，请确保保存为 UTF-8 编码。</span>
+    </p>
+    <div class="file-input" onclick="document.getElementById('file-input').click()">
+      <input type="file" id="file-input" accept=".csv,.xlsx,.xls" onchange="App.handleFileImport(event)">
+      <div>📁 点击选择文件或拖拽到此处</div>
+      <div style="font-size:12px;color:#999;margin-top:4px;">支持 .xlsx / .xls / .csv</div>
+    </div>
+    <div class="actions" style="margin-top:12px;">
+      <button class="secondary" onclick="document.getElementById('plan-file-input').click()">📥 导入旧计划 Excel</button>
+      <input type="file" id="plan-file-input" accept=".xlsx,.xls" onchange="App.handlePlanImport(event)" style="display:none;">
+      <button class="secondary" onclick="App.exportVocab()">📤 导出当前词库</button>
+    </div>
+    <p style="font-size:12px;color:#666;margin-top:8px;">
+      导入旧计划用于换电脑继续学习：请导入本程序之前导出的“单词计划/计划汇总”Excel。程序会还原每天新学的单词和学习日期。
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>✏️ 手动添加单词</h3>
+    <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+      <div>
+        <label>单词</label>
+        <input type="text" id="manual-word" placeholder="例如：apple">
+      </div>
+      <div>
+        <label>音标</label>
+        <input type="text" id="manual-phonetic" placeholder="例如：/ˈæpl/">
+      </div>
+      <div>
+        <label>词性</label>
+        <input type="text" id="manual-partOfSpeech" placeholder="例如：n. / v. / adj. / adv." style="max-width:120px;">
+      </div>
+      <div>
+        <label>释义</label>
+        <input type="text" id="manual-meaning" placeholder="例如：苹果">
+      </div>
+    </div>
+    <div style="margin-top:10px;">
+      <label>例句（可选）</label>
+      <textarea id="manual-example" placeholder="例如：I ate a red apple."></textarea>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="App.addWord()">添加单词</button>
+      <button class="secondary" onclick="App.loadSample()">加载示例词库（20个）</button>
+      <button class="danger" onclick="App.clearVocab()">清空词库</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📖 词库列表 <span style="font-size:12px;font-weight:normal;color:#888;margin-left:8px;">点击 🔊 可朗读</span></h3>
+    <div id="vocab-list"></div>
+  </div>
+</section>
+
+<!-- 内置词典页面 -->
+<section id="page-dict" class="page">
+  <h2>📖 内置词典</h2>
+  <div class="note">💡 勾选单词后点击「添加到词库」，可以直接把单词加入你的学习计划。点击 🔊 可朗读发音。</div>
+
+  <div class="card">
+    <div class="search-box">
+      <input type="text" id="dict-search" placeholder="🔍 搜索单词..." oninput="App.renderDict()">
+    </div>
+    <div class="level-filter" id="level-filter">
+      <button class="active" onclick="App.setDictLevel('all')">全部</button>
+      <button onclick="App.setDictLevel('A1')">A1 入门</button>
+      <button onclick="App.setDictLevel('A2')">A2 初级</button>
+      <button onclick="App.setDictLevel('B1')">B1 中级</button>
+      <button onclick="App.setDictLevel('B2')">B2 中高级</button>
+    </div>
+    <div id="dict-list" class="dict-grid"></div>
+    <div class="actions" style="margin-top:16px;">
+      <button class="success" onclick="App.addSelectedFromDict()">✅ 添加选中到词库</button>
+      <button class="secondary" onclick="App.selectAllDict()">全选</button>
+      <button class="secondary" onclick="App.clearDictSelection()">清空选择</button>
+    </div>
+  </div>
+</section>
+
+<!-- 计划生成页面 -->
+<section id="page-plan" class="page">
+  <h2>计划生成</h2>
+
+  <div class="card">
+    <h3>⚙️ 生成设置</h3>
+    <div class="form-row" style="grid-template-columns: 1fr 1fr;">
+      <div>
+        <label>每日新词数量</label>
+        <input type="number" id="plan-count" value="5" min="1" max="50">
+      </div>
+      <div>
+        <label>开始日期</label>
+        <input type="date" id="future-start-date">
+      </div>
+      <div>
+        <label>结束日期</label>
+        <input type="date" id="future-end-date">
+      </div>
+    </div>
+    <div class="actions" style="margin-top:16px;">
+      <button class="primary" onclick="App.generateToday()">📅 生成开始日期当天计划</button>
+      <button class="secondary" onclick="App.generateFuture()">📦 生成日期范围计划</button>
+    </div>
+  </div>
+
+  <div class="note">
+    <strong>艾宾浩斯复习安排：</strong> 新学 → 第1天 → 第2天 → 第4天 → 第7天 → 第15天 自动复习。新日期段会接在已有计划后继续安排；只有日期重叠时才提示覆盖。
+  </div>
+
+  <div id="plan-preview" class="hidden">
+    <div class="card preview-box">
+      <h3>📋 计划预览</h3>
+      <div id="preview-content"></div>
+      <div class="actions" style="margin-top:16px;">
+        <button class="success" id="export-btn">📤 导出 Excel（打印用）</button>
+        <button class="success" style="background:#c0392b;" onclick="App.exportPDF()">📄 导出 PDF（打印用）</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 查看计划页面 -->
+<section id="page-schedule" class="page">
+  <h2>查看计划</h2>
+  <div id="schedule-list"></div>
+</section>
+
+</main>
+
+<div id="print-area"><div id="print-content"></div></div>
+<div id="toast" class="toast"></div>
+
+<script>
+const BUILT_IN_DICT = [
+  {word:"a",phonetic:"/ə/",partOfSpeech:"art.",meaning:"一（个）",level:"A1"},{word:"about",phonetic:"/əˈbaʊt/",partOfSpeech:"prep.",meaning:"关于",level:"A1"},{word:"above",phonetic:"/əˈbʌv/",partOfSpeech:"prep.",meaning:"在…上方",level:"A1"},{word:"across",phonetic:"/əˈkrɒs/",partOfSpeech:"prep.",meaning:"穿过",level:"A1"},{word:"action",phonetic:"/ˈækʃn/",partOfSpeech:"n.",meaning:"行动",level:"A1"},{word:"activity",phonetic:"/ækˈtɪvəti/",partOfSpeech:"n.",meaning:"活动",level:"A1"},{word:"actor",phonetic:"/ˈæktə(r)/",partOfSpeech:"n.",meaning:"演员",level:"A1"},{word:"actress",phonetic:"/ˈæktrəs/",partOfSpeech:"n.",meaning:"女演员",level:"A1"},{word:"add",phonetic:"/æd/",partOfSpeech:"v.",meaning:"添加",level:"A1"},{word:"address",phonetic:"/əˈdres/",partOfSpeech:"n.",meaning:"地址",level:"A1"},{word:"adult",phonetic:"/ˈædʌlt/",partOfSpeech:"n.",meaning:"成年人",level:"A1"},{word:"afraid",phonetic:"/əˈfreɪd/",partOfSpeech:"adj.",meaning:"害怕的",level:"A1"},{word:"after",phonetic:"/ˈɑːftə(r)/",partOfSpeech:"prep.",meaning:"在…之后",level:"A1"},{word:"afternoon",phonetic:"/ˌɑːftəˈnuːn/",partOfSpeech:"n.",meaning:"下午",level:"A1"},{word:"again",phonetic:"/əˈɡen/",partOfSpeech:"adv.",meaning:"再一次",level:"A1"},{word:"age",phonetic:"/eɪdʒ/",partOfSpeech:"n.",meaning:"年龄",level:"A1"},{word:"ago",phonetic:"/əˈɡəʊ/",partOfSpeech:"adv.",meaning:"以前",level:"A1"},{word:"air",phonetic:"/eə(r)/",partOfSpeech:"n.",meaning:"空气",level:"A1"},{word:"airport",phonetic:"/ˈeəpɔːt/",partOfSpeech:"n.",meaning:"机场",level:"A1"},{word:"all",phonetic:"/ɔːl/",partOfSpeech:"adj.",meaning:"全部",level:"A1"},{word:"also",phonetic:"/ˈɔːlsəʊ/",partOfSpeech:"adv.",meaning:"也",level:"A1"},{word:"always",phonetic:"/ˈɔːlweɪz/",partOfSpeech:"adv.",meaning:"总是",level:"A1"},{word:"amazing",phonetic:"/əˈmeɪzɪŋ/",partOfSpeech:"adj.",meaning:"令人惊奇的",level:"A1"},{word:"and",phonetic:"/ænd/",partOfSpeech:"conj.",meaning:"和",level:"A1"},{word:"angry",phonetic:"/ˈæŋɡri/",partOfSpeech:"adj.",meaning:"生气的",level:"A1"},{word:"animal",phonetic:"/ˈænɪml/",partOfSpeech:"n.",meaning:"动物",level:"A1"},{word:"another",phonetic:"/əˈnʌðə(r)/",partOfSpeech:"pron.",meaning:"另一个",level:"A1"},{word:"answer",phonetic:"/ˈɑːnsə(r)/",partOfSpeech:"n.",meaning:"答案",level:"A1"},{word:"any",phonetic:"/ˈeni/",partOfSpeech:"adj.",meaning:"任何",level:"A1"},{word:"anyone",phonetic:"/ˈeni.wʌn/",partOfSpeech:"pron.",meaning:"任何人",level:"A1"},{word:"anything",phonetic:"/ˈeni.θɪŋ/",partOfSpeech:"pron.",meaning:"任何事",level:"A1"},{word:"apple",phonetic:"/ˈæpl/",partOfSpeech:"n.",meaning:"苹果",level:"A1"},{word:"April",phonetic:"/ˈeɪprəl/",partOfSpeech:"n.",meaning:"四月",level:"A1"},{word:"area",phonetic:"/ˈeəriə/",partOfSpeech:"n.",meaning:"地区",level:"A1"},{word:"arm",phonetic:"/ɑːm/",partOfSpeech:"n.",meaning:"手臂",level:"A1"},{word:"around",phonetic:"/əˈraʊnd/",partOfSpeech:"prep.",meaning:"在周围",level:"A1"},{word:"arrive",phonetic:"/əˈraɪv/",partOfSpeech:"v.",meaning:"到达",level:"A1"},{word:"art",phonetic:"/ɑːt/",partOfSpeech:"n.",meaning:"艺术",level:"A1"},{word:"article",phonetic:"/ˈɑːtɪkl/",partOfSpeech:"n.",meaning:"文章",level:"A1"},{word:"artist",phonetic:"/ˈɑːtɪst/",partOfSpeech:"n.",meaning:"艺术家",level:"A1"},{word:"as",phonetic:"/æz/",partOfSpeech:"conj.",meaning:"如同",level:"A1"},{word:"ask",phonetic:"/ɑːsk/",partOfSpeech:"v.",meaning:"问",level:"A1"},{word:"at",phonetic:"/æt/",partOfSpeech:"prep.",meaning:"在（某处）",level:"A1"},{word:"August",phonetic:"/ˈɔːɡəst/",partOfSpeech:"n.",meaning:"八月",level:"A1"},{word:"aunt",phonetic:"/ɑːnt/",partOfSpeech:"n.",meaning:"阿姨",level:"A1"},{word:"autumn",phonetic:"/ˈɔːtəm/",partOfSpeech:"n.",meaning:"秋天",level:"A1"},{word:"away",phonetic:"/əˈweɪ/",partOfSpeech:"adv.",meaning:"离开",level:"A1"},{word:"baby",phonetic:"/ˈbeɪbi/",partOfSpeech:"n.",meaning:"婴儿",level:"A1"},{word:"back",phonetic:"/bæk/",partOfSpeech:"n.",meaning:"背部",level:"A1"},{word:"bad",phonetic:"/bæd/",partOfSpeech:"adj.",meaning:"坏的",level:"A1"},{word:"bag",phonetic:"/bæɡ/",partOfSpeech:"n.",meaning:"包",level:"A1"},{word:"ball",phonetic:"/bɔːl/",partOfSpeech:"n.",meaning:"球",level:"A1"},{word:"banana",phonetic:"/bəˈnɑːnə/",partOfSpeech:"n.",meaning:"香蕉",level:"A1"},{word:"band",phonetic:"/bænd/",partOfSpeech:"n.",meaning:"乐队",level:"A1"},{word:"bank",phonetic:"/bæŋk/",partOfSpeech:"n.",meaning:"银行",level:"A1"},{word:"bath",phonetic:"/bɑːθ/",partOfSpeech:"n.",meaning:"洗澡",level:"A1"},{word:"bathroom",phonetic:"/ˈbɑːθruːm/",partOfSpeech:"n.",meaning:"浴室",level:"A1"},{word:"be",phonetic:"/bi/",partOfSpeech:"v.",meaning:"是",level:"A1"},{word:"beach",phonetic:"/biːtʃ/",partOfSpeech:"n.",meaning:"海滩",level:"A1"},{word:"bear",phonetic:"/beə(r)/",partOfSpeech:"n.",meaning:"熊",level:"A1"},{word:"beautiful",phonetic:"/ˈbjuːtɪfl/",partOfSpeech:"adj.",meaning:"美丽的",level:"A1"},{word:"because",phonetic:"/bɪˈkɒz/",partOfSpeech:"conj.",meaning:"因为",level:"A1"},{word:"become",phonetic:"/bɪˈkʌm/",partOfSpeech:"v.",meaning:"变成",level:"A1"},{word:"bed",phonetic:"/bed/",partOfSpeech:"n.",meaning:"床",level:"A1"},{word:"bedroom",phonetic:"/ˈbedruːm/",partOfSpeech:"n.",meaning:"卧室",level:"A1"},{word:"bee",phonetic:"/biː/",partOfSpeech:"n.",meaning:"蜜蜂",level:"A1"},{word:"before",phonetic:"/bɪˈfɔː(r)/",partOfSpeech:"prep.",meaning:"在…之前",level:"A1"},{word:"begin",phonetic:"/bɪˈɡɪn/",partOfSpeech:"v.",meaning:"开始",level:"A1"},{word:"behind",phonetic:"/bɪˈhaɪnd/",partOfSpeech:"prep.",meaning:"在…后面",level:"A1"},{word:"believe",phonetic:"/bɪˈliːv/",partOfSpeech:"v.",meaning:"相信",level:"A1"},{word:"below",phonetic:"/bɪˈləʊ/",partOfSpeech:"prep.",meaning:"在…下面",level:"A1"},{word:"best",phonetic:"/best/",partOfSpeech:"adj.",meaning:"最好的",level:"A1"},{word:"better",phonetic:"/ˈbetə(r)/",partOfSpeech:"adj.",meaning:"更好的",level:"A1"},{word:"between",phonetic:"/bɪˈtwiːn/",partOfSpeech:"prep.",meaning:"在…之间",level:"A1"},{word:"bicycle",phonetic:"/ˈbaɪsɪkl/",partOfSpeech:"n.",meaning:"自行车",level:"A1"},{word:"big",phonetic:"/bɪɡ/",partOfSpeech:"adj.",meaning:"大的",level:"A1"},{word:"bike",phonetic:"/baɪk/",partOfSpeech:"n.",meaning:"自行车",level:"A1"},{word:"bill",phonetic:"/bɪl/",partOfSpeech:"n.",meaning:"账单",level:"A1"},{word:"bird",phonetic:"/bɜːd/",partOfSpeech:"n.",meaning:"鸟",level:"A1"},{word:"birthday",phonetic:"/ˈbɜːθdeɪ/",partOfSpeech:"n.",meaning:"生日",level:"A1"},{word:"black",phonetic:"/blæk/",partOfSpeech:"adj.",meaning:"黑色",level:"A1"},{word:"blue",phonetic:"/bluː/",partOfSpeech:"adj.",meaning:"蓝色",level:"A1"},{word:"boat",phonetic:"/bəʊt/",partOfSpeech:"n.",meaning:"船",level:"A1"},{word:"body",phonetic:"/ˈbɒdi/",partOfSpeech:"n.",meaning:"身体",level:"A1"},{word:"book",phonetic:"/bʊk/",partOfSpeech:"n.",meaning:"书",level:"A1"},{word:"boot",phonetic:"/buːt/",partOfSpeech:"n.",meaning:"靴子",level:"A1"},{word:"bored",phonetic:"/bɔːd/",partOfSpeech:"adj.",meaning:"无聊的",level:"A1"},{word:"boring",phonetic:"/ˈbɔːrɪŋ/",partOfSpeech:"adj.",meaning:"无聊的",level:"A1"},{word:"born",phonetic:"/bɔːn/",partOfSpeech:"adj.",meaning:"出生",level:"A1"},{word:"both",phonetic:"/bəʊθ/",partOfSpeech:"pron.",meaning:"两者都",level:"A1"},{word:"bottle",phonetic:"/ˈbɒtl/",partOfSpeech:"n.",meaning:"瓶子",level:"A1"},{word:"box",phonetic:"/bɒks/",partOfSpeech:"n.",meaning:"盒子",level:"A1"},{word:"boy",phonetic:"/bɔɪ/",partOfSpeech:"n.",meaning:"男孩",level:"A1"},{word:"bread",phonetic:"/bred/",partOfSpeech:"n.",meaning:"面包",level:"A1"},{word:"break",phonetic:"/breɪk/",partOfSpeech:"v.",meaning:"打破",level:"A1"},{word:"breakfast",phonetic:"/ˈbrekfəst/",partOfSpeech:"n.",meaning:"早餐",level:"A1"},{word:"bring",phonetic:"/brɪŋ/",partOfSpeech:"v.",meaning:"带来",level:"A1"},{word:"brother",phonetic:"/ˈbrʌðə(r)/",partOfSpeech:"n.",meaning:"兄弟",level:"A1"},{word:"brown",phonetic:"/braʊn/",partOfSpeech:"adj.",meaning:"棕色",level:"A1"},{word:"build",phonetic:"/bɪld/",partOfSpeech:"v.",meaning:"建造",level:"A1"},{word:"building",phonetic:"/ˈbɪldɪŋ/",partOfSpeech:"n.",meaning:"建筑物",level:"A1"},{word:"bus",phonetic:"/bʌs/",partOfSpeech:"n.",meaning:"公共汽车",level:"A1"},{word:"business",phonetic:"/ˈbɪznəs/",partOfSpeech:"n.",meaning:"商业",level:"A1"},{word:"busy",phonetic:"/ˈbɪzi/",partOfSpeech:"adj.",meaning:"忙碌的",level:"A1"},{word:"but",phonetic:"/bʌt/",partOfSpeech:"conj.",meaning:"但是",level:"A1"},{word:"butter",phonetic:"/ˈbʌtə(r)/",partOfSpeech:"n.",meaning:"黄油",level:"A1"},{word:"buy",phonetic:"/baɪ/",partOfSpeech:"v.",meaning:"买",level:"A1"},{word:"by",phonetic:"/baɪ/",partOfSpeech:"prep.",meaning:"通过",level:"A1"},{word:"bye",phonetic:"/baɪ/",partOfSpeech:"int.",meaning:"再见",level:"A1"},{word:"cafe",phonetic:"/ˈkæfeɪ/",partOfSpeech:"n.",meaning:"咖啡馆",level:"A1"},{word:"cake",phonetic:"/keɪk/",partOfSpeech:"n.",meaning:"蛋糕",level:"A1"},{word:"call",phonetic:"/kɔːl/",partOfSpeech:"v.",meaning:"打电话",level:"A1"},{word:"camera",phonetic:"/ˈkæmərə/",partOfSpeech:"n.",meaning:"相机",level:"A1"},{word:"can",phonetic:"/kæn/",partOfSpeech:"v.",meaning:"能",level:"A1"},{word:"cannot",phonetic:"/ˈkænɒt/",partOfSpeech:"v.",meaning:"不能",level:"A1"},{word:"cap",phonetic:"/kæp/",partOfSpeech:"n.",meaning:"帽子",level:"A1"},{word:"car",phonetic:"/kɑː(r)/",partOfSpeech:"n.",meaning:"汽车",level:"A1"},{word:"card",phonetic:"/kɑːd/",partOfSpeech:"n.",meaning:"卡片",level:"A1"},{word:"career",phonetic:"/kəˈrɪə(r)/",partOfSpeech:"n.",meaning:"职业",level:"A1"},{word:"careful",phonetic:"/ˈkeəfl/",partOfSpeech:"adj.",meaning:"小心的",level:"A1"},{word:"carefully",phonetic:"/ˈkeəfəli/",partOfSpeech:"adv.",meaning:"小心地",level:"A1"},{word:"carrot",phonetic:"/ˈkærət/",partOfSpeech:"n.",meaning:"胡萝卜",level:"A1"},{word:"carry",phonetic:"/ˈkæri/",partOfSpeech:"v.",meaning:"携带",level:"A1"},{word:"cat",phonetic:"/kæt/",partOfSpeech:"n.",meaning:"猫",level:"A1"},{word:"catch",phonetic:"/kætʃ/",partOfSpeech:"v.",meaning:"抓住",level:"A1"},{word:"CD",phonetic:"/ˌsiːˈdiː/",partOfSpeech:"n.",meaning:"光盘",level:"A1"},{word:"cent",phonetic:"/sent/",partOfSpeech:"n.",meaning:"美分",level:"A1"},{word:"centre",phonetic:"/ˈsentə(r)/",partOfSpeech:"n.",meaning:"中心",level:"A1"},{word:"century",phonetic:"/ˈsentʃəri/",partOfSpeech:"n.",meaning:"世纪",level:"A1"},{word:"cereal",phonetic:"/ˈsɪəriəl/",partOfSpeech:"n.",meaning:"麦片",level:"A1"},{word:"chair",phonetic:"/tʃeə(r)/",partOfSpeech:"n.",meaning:"椅子",level:"A1"},{word:"change",phonetic:"/tʃeɪndʒ/",partOfSpeech:"v.",meaning:"改变",level:"A1"},{word:"chat",phonetic:"/tʃæt/",partOfSpeech:"v.",meaning:"聊天",level:"A1"},{word:"cheap",phonetic:"/tʃiːp/",partOfSpeech:"adj.",meaning:"便宜的",level:"A1"},{word:"check",phonetic:"/tʃek/",partOfSpeech:"v.",meaning:"检查",level:"A1"},{word:"cheese",phonetic:"/tʃiːz/",partOfSpeech:"n.",meaning:"奶酪",level:"A1"},{word:"chicken",phonetic:"/ˈtʃɪkɪn/",partOfSpeech:"n.",meaning:"鸡",level:"A1"},{word:"child",phonetic:"/tʃaɪld/",partOfSpeech:"n.",meaning:"孩子",level:"A1"},{word:"chocolate",phonetic:"/ˈtʃɒklət/",partOfSpeech:"n.",meaning:"巧克力",level:"A1"},{word:"choose",phonetic:"/tʃuːz/",partOfSpeech:"v.",meaning:"选择",level:"A1"},{word:"cinema",phonetic:"/ˈsɪnəmə/",partOfSpeech:"n.",meaning:"电影院",level:"A1"},{word:"circle",phonetic:"/ˈsɜːkl/",partOfSpeech:"n.",meaning:"圆圈",level:"A1"},{word:"city",phonetic:"/ˈsɪti/",partOfSpeech:"n.",meaning:"城市",level:"A1"},{word:"class",phonetic:"/klɑːs/",partOfSpeech:"n.",meaning:"班级",level:"A1"},{word:"classroom",phonetic:"/ˈklɑːsruːm/",partOfSpeech:"n.",meaning:"教室",level:"A1"},{word:"clean",phonetic:"/kliːn/",partOfSpeech:"adj.",meaning:"干净的",level:"A1"},{word:"climb",phonetic:"/klaɪm/",partOfSpeech:"v.",meaning:"爬",level:"A1"},{word:"clock",phonetic:"/klɒk/",partOfSpeech:"n.",meaning:"时钟",level:"A1"},{word:"close",phonetic:"/kləʊz/",partOfSpeech:"v.",meaning:"关闭",level:"A1"},{word:"clothes",phonetic:"/kləʊðz/",partOfSpeech:"n.",meaning:"衣服",level:"A1"},{word:"cloud",phonetic:"/klaʊd/",partOfSpeech:"n.",meaning:"云",level:"A1"},{word:"club",phonetic:"/klʌb/",partOfSpeech:"n.",meaning:"俱乐部",level:"A1"},{word:"coat",phonetic:"/kəʊt/",partOfSpeech:"n.",meaning:"外套",level:"A1"},{word:"coffee",phonetic:"/ˈkɒfi/",partOfSpeech:"n.",meaning:"咖啡",level:"A1"},{word:"cola",phonetic:"/ˈkəʊlə/",partOfSpeech:"n.",meaning:"可乐",level:"A1"},{word:"cold",phonetic:"/kəʊld/",partOfSpeech:"adj.",meaning:"冷的",level:"A1"},{word:"collect",phonetic:"/kəˈlekt/",partOfSpeech:"v.",meaning:"收集",level:"A1"},{word:"colour",phonetic:"/ˈkʌlə(r)/",partOfSpeech:"n.",meaning:"颜色",level:"A1"},{word:"come",phonetic:"/kʌm/",partOfSpeech:"v.",meaning:"来",level:"A1"},{word:"common",phonetic:"/ˈkɒmən/",partOfSpeech:"adj.",meaning:"普通的",level:"A1"},{word:"complete",phonetic:"/kəmˈpliːt/",partOfSpeech:"v.",meaning:"完成",level:"A1"},{word:"computer",phonetic:"/kəmˈpjuːtə(r)/",partOfSpeech:"n.",meaning:"电脑",level:"A1"},{word:"concert",phonetic:"/ˈkɒnsət/",partOfSpeech:"n.",meaning:"音乐会",level:"A1"},{word:"conversation",phonetic:"/ˌkɒnvəˈseɪʃn/",partOfSpeech:"n.",meaning:"对话",level:"A1"},{word:"cook",phonetic:"/kʊk/",partOfSpeech:"v.",meaning:"烹饪",level:"A1"},{word:"cool",phonetic:"/kuːl/",partOfSpeech:"adj.",meaning:"凉爽的",level:"A1"},{word:"copy",phonetic:"/ˈkɒpi/",partOfSpeech:"v.",meaning:"复制",level:"A1"},{word:"corner",phonetic:"/ˈkɔːnə(r)/",partOfSpeech:"n.",meaning:"角落",level:"A1"},{word:"correct",phonetic:"/kəˈrekt/",partOfSpeech:"adj.",meaning:"正确的",level:"A1"},{word:"cost",phonetic:"/kɒst/",partOfSpeech:"v.",meaning:"花费",level:"A1"},{word:"count",phonetic:"/kaʊnt/",partOfSpeech:"v.",meaning:"数数",level:"A1"},{word:"country",phonetic:"/ˈkʌntri/",partOfSpeech:"n.",meaning:"国家",level:"A1"},{word:"course",phonetic:"/kɔːs/",partOfSpeech:"n.",meaning:"课程",level:"A1"},{word:"cousin",phonetic:"/ˈkʌzn/",partOfSpeech:"n.",meaning:"堂兄弟姐妹",level:"A1"},{word:"cow",phonetic:"/kaʊ/",partOfSpeech:"n.",meaning:"牛",level:"A1"},{word:"cream",phonetic:"/kriːm/",partOfSpeech:"n.",meaning:"奶油",level:"A1"},{word:"cross",phonetic:"/krɒs/",partOfSpeech:"v.",meaning:"穿过",level:"A1"},{word:"cry",phonetic:"/kraɪ/",partOfSpeech:"v.",meaning:"哭",level:"A1"},{word:"cup",phonetic:"/kʌp/",partOfSpeech:"n.",meaning:"杯子",level:"A1"},{word:"cut",phonetic:"/kʌt/",partOfSpeech:"v.",meaning:"切",level:"A1"},{word:"dad",phonetic:"/dæd/",partOfSpeech:"n.",meaning:"爸爸",level:"A1"},{word:"dance",phonetic:"/dɑːns/",partOfSpeech:"v.",meaning:"跳舞",level:"A1"},{word:"dancer",phonetic:"/ˈdɑːnsə(r)/",partOfSpeech:"n.",meaning:"舞者",level:"A1"},{word:"dangerous",phonetic:"/ˈdeɪndʒərəs/",partOfSpeech:"adj.",meaning:"危险的",level:"A1"},{word:"dark",phonetic:"/dɑːk/",partOfSpeech:"adj.",meaning:"黑暗的",level:"A1"},{word:"date",phonetic:"/deɪt/",partOfSpeech:"n.",meaning:"日期",level:"A1"},{word:"daughter",phonetic:"/ˈdɔːtə(r)/",partOfSpeech:"n.",meaning:"女儿",level:"A1"},{word:"day",phonetic:"/deɪ/",partOfSpeech:"n.",meaning:"天",level:"A1"},{word:"dear",phonetic:"/dɪə(r)/",partOfSpeech:"adj.",meaning:"亲爱的",level:"A1"},{word:"December",phonetic:"/dɪˈsembə(r)/",partOfSpeech:"n.",meaning:"十二月",level:"A1"},{word:"decide",phonetic:"/dɪˈsaɪd/",partOfSpeech:"v.",meaning:"决定",level:"A1"},{word:"deep",phonetic:"/diːp/",partOfSpeech:"adj.",meaning:"深的",level:"A1"},{word:"delicious",phonetic:"/dɪˈlɪʃəs/",partOfSpeech:"adj.",meaning:"美味的",level:"A1"},{word:"describe",phonetic:"/dɪˈskraɪb/",partOfSpeech:"v.",meaning:"描述",level:"A1"},{word:"desk",phonetic:"/desk/",partOfSpeech:"n.",meaning:"书桌",level:"A1"},{word:"detail",phonetic:"/ˈdiːteɪl/",partOfSpeech:"n.",meaning:"细节",level:"A1"},{word:"dialogue",phonetic:"/ˈdaɪəlɒɡ/",partOfSpeech:"n.",meaning:"对话",level:"A1"},{word:"diary",phonetic:"/ˈdaɪəri/",partOfSpeech:"n.",meaning:"日记",level:"A1"},{word:"dictionary",phonetic:"/ˈdɪkʃənri/",partOfSpeech:"n.",meaning:"字典",level:"A1"},{word:"die",phonetic:"/daɪ/",partOfSpeech:"v.",meaning:"死亡",level:"A1"},{word:"difference",phonetic:"/ˈdɪfrəns/",partOfSpeech:"n.",meaning:"差异",level:"A1"},{word:"different",phonetic:"/ˈdɪfrənt/",partOfSpeech:"adj.",meaning:"不同的",level:"A1"},{word:"difficult",phonetic:"/ˈdɪfɪkəlt/",partOfSpeech:"adj.",meaning:"困难的",level:"A1"},{word:"dining room",phonetic:"/ˈdaɪnɪŋ ruːm/",partOfSpeech:"n.",meaning:"餐厅",level:"A1"},{word:"dinner",phonetic:"/ˈdɪnə(r)/",partOfSpeech:"n.",meaning:"晚餐",level:"A1"},{word:"dirty",phonetic:"/ˈdɜːti/",partOfSpeech:"adj.",meaning:"脏的",level:"A1"},{word:"discuss",phonetic:"/dɪˈskʌs/",partOfSpeech:"v.",meaning:"讨论",level:"A1"},{word:"dish",phonetic:"/dɪʃ/",partOfSpeech:"n.",meaning:"盘子",level:"A1"},{word:"do",phonetic:"/duː/",partOfSpeech:"v.",meaning:"做",level:"A1"},{word:"doctor",phonetic:"/ˈdɒktə(r)/",partOfSpeech:"n.",meaning:"医生",level:"A1"},{word:"dog",phonetic:"/dɒɡ/",partOfSpeech:"n.",meaning:"狗",level:"A1"},{word:"doll",phonetic:"/dɒl/",partOfSpeech:"n.",meaning:"玩偶",level:"A1"},{word:"dollar",phonetic:"/ˈdɒlə(r)/",partOfSpeech:"n.",meaning:"美元",level:"A1"},{word:"door",phonetic:"/dɔː(r)/",partOfSpeech:"n.",meaning:"门",level:"A1"},{word:"dot",phonetic:"/dɒt/",partOfSpeech:"n.",meaning:"点",level:"A1"},{word:"double",phonetic:"/ˈdʌbl/",partOfSpeech:"adj.",meaning:"双倍的",level:"A1"},{word:"down",phonetic:"/daʊn/",partOfSpeech:"adv.",meaning:"向下",level:"A1"},{word:"downstairs",phonetic:"/ˌdaʊnˈsteəz/",partOfSpeech:"adv.",meaning:"楼下",level:"A1"},{word:"draw",phonetic:"/drɔː/",partOfSpeech:"v.",meaning:"画",level:"A1"},{word:"dream",phonetic:"/driːm/",partOfSpeech:"n.",meaning:"梦",level:"A1"},{word:"dress",phonetic:"/dres/",partOfSpeech:"n.",meaning:"连衣裙",level:"A1"},{word:"drink",phonetic:"/drɪŋk/",partOfSpeech:"v.",meaning:"喝",level:"A1"},{word:"drive",phonetic:"/draɪv/",partOfSpeech:"v.",meaning:"驾驶",level:"A1"},{word:"driver",phonetic:"/ˈdraɪvə(r)/",partOfSpeech:"n.",meaning:"司机",level:"A1"},{word:"drop",phonetic:"/drɒp/",partOfSpeech:"v.",meaning:"掉落",level:"A1"},{word:"dry",phonetic:"/draɪ/",partOfSpeech:"adj.",meaning:"干的",level:"A1"},{word:"duck",phonetic:"/dʌk/",partOfSpeech:"n.",meaning:"鸭子",level:"A1"},{word:"during",phonetic:"/ˈdjʊərɪŋ/",partOfSpeech:"prep.",meaning:"在…期间",level:"A1"},{word:"DVD",phonetic:"/ˌdiːviːˈdiː/",partOfSpeech:"n.",meaning:"DVD",level:"A1"},
+  {word:"able",phonetic:"/ˈeɪbl/",partOfSpeech:"adj.",meaning:"能够的",level:"A2"},{word:"abroad",phonetic:"/əˈbrɔːd/",partOfSpeech:"adv.",meaning:"在国外",level:"A2"},{word:"accident",phonetic:"/ˈæksɪdənt/",partOfSpeech:"n.",meaning:"事故",level:"A2"},{word:"ache",phonetic:"/eɪk/",partOfSpeech:"n.",meaning:"疼痛",level:"A2"},{word:"achieve",phonetic:"/əˈtʃiːv/",partOfSpeech:"v.",meaning:"达到",level:"A2"},{word:"active",phonetic:"/ˈæktɪv/",partOfSpeech:"adj.",meaning:"活跃的",level:"A2"},{word:"actual",phonetic:"/ˈæktʃuəl/",partOfSpeech:"adj.",meaning:"实际的",level:"A2"},{word:"advantage",phonetic:"/ədˈvɑːntɪdʒ/",partOfSpeech:"n.",meaning:"优势",level:"A2"},{word:"adventure",phonetic:"/ədˈventʃə(r)/",partOfSpeech:"n.",meaning:"冒险",level:"A2"},{word:"advertise",phonetic:"/ˈædvətaɪz/",partOfSpeech:"v.",meaning:"做广告",level:"A2"},{word:"advertisement",phonetic:"/ədˈvɜːtɪsmənt/",partOfSpeech:"n.",meaning:"广告",level:"A2"},{word:"affect",phonetic:"/əˈfekt/",partOfSpeech:"v.",meaning:"影响",level:"A2"},{word:"against",phonetic:"/əˈɡenst/",partOfSpeech:"prep.",meaning:"反对",level:"A2"},{word:"agree",phonetic:"/əˈɡriː/",partOfSpeech:"v.",meaning:"同意",level:"A2"},{word:"agreement",phonetic:"/əˈɡriːmənt/",partOfSpeech:"n.",meaning:"协议",level:"A2"},{word:"airline",phonetic:"/ˈeəlaɪn/",partOfSpeech:"n.",meaning:"航空公司",level:"A2"},{word:"alive",phonetic:"/əˈlaɪv/",partOfSpeech:"adj.",meaning:"活着的",level:"A2"},{word:"allow",phonetic:"/əˈlaʊ/",partOfSpeech:"v.",meaning:"允许",level:"A2"},{word:"almost",phonetic:"/ˈɔːlməʊst/",partOfSpeech:"adv.",meaning:"几乎",level:"A2"},{word:"alone",phonetic:"/əˈləʊn/",partOfSpeech:"adj.",meaning:"独自",level:"A2"},{word:"along",phonetic:"/əˈlɒŋ/",partOfSpeech:"prep.",meaning:"沿着",level:"A2"},{word:"already",phonetic:"/ɔːlˈredi/",partOfSpeech:"adv.",meaning:"已经",level:"A2"},{word:"alright",phonetic:"/ɔːlˈraɪt/",partOfSpeech:"adj.",meaning:"好的",level:"A2"},{word:"although",phonetic:"/ɔːlˈðəʊ/",partOfSpeech:"conj.",meaning:"虽然",level:"A2"},{word:"altogether",phonetic:"/ˌɔːltəˈɡeðə(r)/",partOfSpeech:"adv.",meaning:"总共",level:"A2"},{word:"among",phonetic:"/əˈmʌŋ/",partOfSpeech:"prep.",meaning:"在…之中",level:"A2"},{word:"amount",phonetic:"/əˈmaʊnt/",partOfSpeech:"n.",meaning:"数量",level:"A2"},{word:"amuse",phonetic:"/əˈmjuːz/",partOfSpeech:"v.",meaning:"逗乐",level:"A2"},{word:"ancient",phonetic:"/ˈeɪnʃənt/",partOfSpeech:"adj.",meaning:"古代的",level:"A2"},{word:"annoy",phonetic:"/əˈnɔɪ/",partOfSpeech:"v.",meaning:"惹恼",level:"A2"},{word:"annoying",phonetic:"/əˈnɔɪɪŋ/",partOfSpeech:"adj.",meaning:"烦人的",level:"A2"},{word:"annual",phonetic:"/ˈænjuəl/",partOfSpeech:"adj.",meaning:"每年的",level:"A2"},{word:"anxious",phonetic:"/ˈæŋkʃəs/",partOfSpeech:"adj.",meaning:"焦虑的",level:"A2"},{word:"anybody",phonetic:"/ˈeni.bɒdi/",partOfSpeech:"pron.",meaning:"任何人",level:"A2"},{word:"anyway",phonetic:"/ˈeniweɪ/",partOfSpeech:"adv.",meaning:"无论如何",level:"A2"},{word:"anywhere",phonetic:"/ˈeniweə(r)/",partOfSpeech:"adv.",meaning:"任何地方",level:"A2"},{word:"apart",phonetic:"/əˈpɑːt/",partOfSpeech:"adv.",meaning:"分开",level:"A2"},{word:"apartment",phonetic:"/əˈpɑːtmənt/",partOfSpeech:"n.",meaning:"公寓",level:"A2"},{word:"apologize",phonetic:"/əˈpɒlədʒaɪz/",partOfSpeech:"v.",meaning:"道歉",level:"A2"},{word:"apparent",phonetic:"/əˈpærənt/",partOfSpeech:"adj.",meaning:"明显的",level:"A2"},{word:"apparently",phonetic:"/əˈpærəntli/",partOfSpeech:"adv.",meaning:"显然",level:"A2"},{word:"appear",phonetic:"/əˈpɪə(r)/",partOfSpeech:"v.",meaning:"出现",level:"A2"},{word:"application",phonetic:"/ˌæplɪˈkeɪʃn/",partOfSpeech:"n.",meaning:"申请",level:"A2"},{word:"apply",phonetic:"/əˈplaɪ/",partOfSpeech:"v.",meaning:"申请",level:"A2"},{word:"appoint",phonetic:"/əˈpɔɪnt/",partOfSpeech:"v.",meaning:"任命",level:"A2"},{word:"appointment",phonetic:"/əˈpɔɪntmənt/",partOfSpeech:"n.",meaning:"约会",level:"A2"},{word:"appreciate",phonetic:"/əˈpriːʃieɪt/",partOfSpeech:"v.",meaning:"感激",level:"A2"},{word:"approach",phonetic:"/əˈprəʊtʃ/",partOfSpeech:"n.",meaning:"接近",level:"A2"},{word:"appropriate",phonetic:"/əˈprəʊpriət/",partOfSpeech:"adj.",meaning:"适当的",level:"A2"},{word:"approve",phonetic:"/əˈpruːv/",partOfSpeech:"v.",meaning:"批准",level:"A2"},{word:"area",phonetic:"/ˈeəriə/",partOfSpeech:"n.",meaning:"区域",level:"A2"},{word:"argue",phonetic:"/ˈɑːɡjuː/",partOfSpeech:"v.",meaning:"争论",level:"A2"},{word:"argument",phonetic:"/ˈɑːɡjumənt/",partOfSpeech:"n.",meaning:"论点",level:"A2"},{word:"arise",phonetic:"/əˈraɪz/",partOfSpeech:"v.",meaning:"产生",level:"A2"},{word:"army",phonetic:"/ˈɑːmi/",partOfSpeech:"n.",meaning:"军队",level:"A2"},{word:"arrange",phonetic:"/əˈreɪndʒ/",partOfSpeech:"v.",meaning:"安排",level:"A2"},{word:"arrangement",phonetic:"/əˈreɪndʒmənt/",partOfSpeech:"n.",meaning:"安排",level:"A2"},{word:"arrive",phonetic:"/əˈraɪv/",partOfSpeech:"v.",meaning:"到达",level:"A2"},{word:"art",phonetic:"/ɑːt/",partOfSpeech:"n.",meaning:"艺术",level:"A2"},{word:"article",phonetic:"/ˈɑːtɪkl/",partOfSpeech:"n.",meaning:"文章",level:"A2"},{word:"artist",phonetic:"/ˈɑːtɪst/",partOfSpeech:"n.",meaning:"艺术家",level:"A2"},{word:"ashamed",phonetic:"/əˈʃeɪmd/",partOfSpeech:"adj.",meaning:"羞愧的",level:"A2"},{word:"aside",phonetic:"/əˈsaɪd/",partOfSpeech:"adv.",meaning:"在旁边",level:"A2"},{word:"asleep",phonetic:"/əˈsliːp/",partOfSpeech:"adj.",meaning:"睡着的",level:"A2"},{word:"aspect",phonetic:"/ˈæspekt/",partOfSpeech:"n.",meaning:"方面",level:"A2"},{word:"assistant",phonetic:"/əˈsɪstənt/",partOfSpeech:"n.",meaning:"助手",level:"A2"},{word:"associate",phonetic:"/əˈsəʊʃieɪt/",partOfSpeech:"v.",meaning:"联系",level:"A2"},{word:"assume",phonetic:"/əˈsjuːm/",partOfSpeech:"v.",meaning:"假设",level:"A2"},{word:"assure",phonetic:"/əˈʃʊə(r)/",partOfSpeech:"v.",meaning:"保证",level:"A2"},{word:"atmosphere",phonetic:"/ˈætməsfɪə(r)/",partOfSpeech:"n.",meaning:"大气",level:"A2"},{word:"attach",phonetic:"/əˈtætʃ/",partOfSpeech:"v.",meaning:"附加",level:"A2"},{word:"attack",phonetic:"/əˈtæk/",partOfSpeech:"v.",meaning:"攻击",level:"A2"},{word:"attempt",phonetic:"/əˈtempt/",partOfSpeech:"n.",meaning:"尝试",level:"A2"},{word:"attend",phonetic:"/əˈtend/",partOfSpeech:"v.",meaning:"参加",level:"A2"},{word:"attention",phonetic:"/əˈtenʃn/",partOfSpeech:"n.",meaning:"注意",level:"A2"},{word:"attitude",phonetic:"/ˈætɪtjuːd/",partOfSpeech:"n.",meaning:"态度",level:"A2"},{word:"attract",phonetic:"/əˈtrækt/",partOfSpeech:"v.",meaning:"吸引",level:"A2"},{word:"attractive",phonetic:"/əˈtræktɪv/",partOfSpeech:"adj.",meaning:"有吸引力的",level:"A2"},{word:"audience",phonetic:"/ˈɔːdiəns/",partOfSpeech:"n.",meaning:"观众",level:"A2"},{word:"author",phonetic:"/ˈɔːθə(r)/",partOfSpeech:"n.",meaning:"作者",level:"A2"},{word:"authority",phonetic:"/ɔːˈθɒrəti/",partOfSpeech:"n.",meaning:"权威",level:"A2"},{word:"automatic",phonetic:"/ˌɔːtəˈmætɪk/",partOfSpeech:"adj.",meaning:"自动的",level:"A2"},{word:"available",phonetic:"/əˈveɪləbl/",partOfSpeech:"adj.",meaning:"可用的",level:"A2"},{word:"average",phonetic:"/ˈævərɪdʒ/",partOfSpeech:"adj.",meaning:"平均的",level:"A2"},{word:"avoid",phonetic:"/əˈvɔɪd/",partOfSpeech:"v.",meaning:"避免",level:"A2"},{word:"awake",phonetic:"/əˈweɪk/",partOfSpeech:"adj.",meaning:"醒着的",level:"A2"},{word:"award",phonetic:"/əˈwɔːd/",partOfSpeech:"n.",meaning:"奖励",level:"A2"},{word:"aware",phonetic:"/əˈweə(r)/",partOfSpeech:"adj.",meaning:"意识到的",level:"A2"},{word:"awful",phonetic:"/ˈɔːfl/",partOfSpeech:"adj.",meaning:"糟糕的",level:"A2"},{word:"baby",phonetic:"/ˈbeɪbi/",partOfSpeech:"n.",meaning:"婴儿",level:"A2"},{word:"back",phonetic:"/bæk/",partOfSpeech:"adv.",meaning:"背部",level:"A2"},{word:"background",phonetic:"/ˈbækɡraʊnd/",partOfSpeech:"n.",meaning:"背景",level:"A2"},{word:"backwards",phonetic:"/ˈbækwədz/",partOfSpeech:"adv.",meaning:"向后",level:"A2"},{word:"bacteria",phonetic:"/bækˈtɪəriə/",partOfSpeech:"n.",meaning:"细菌",level:"A2"},{word:"bad",phonetic:"/bæd/",partOfSpeech:"adj.",meaning:"坏的",level:"A2"},{word:"badly",phonetic:"/ˈbædli/",partOfSpeech:"adv.",meaning:"糟糕地",level:"A2"},{word:"bag",phonetic:"/bæɡ/",partOfSpeech:"n.",meaning:"包",level:"A2"},{word:"bake",phonetic:"/beɪk/",partOfSpeech:"v.",meaning:"烘烤",level:"A2"},{word:"balance",phonetic:"/ˈbæləns/",partOfSpeech:"n.",meaning:"平衡",level:"A2"},{word:"ball",phonetic:"/bɔːl/",partOfSpeech:"n.",meaning:"球",level:"A2"},{word:"ban",phonetic:"/bæn/",partOfSpeech:"v.",meaning:"禁止",level:"A2"},{word:"banana",phonetic:"/bəˈnɑːnə/",partOfSpeech:"n.",meaning:"香蕉",level:"A2"},{word:"band",phonetic:"/bænd/",partOfSpeech:"n.",meaning:"乐队",level:"A2"},{word:"bank",phonetic:"/bæŋk/",partOfSpeech:"n.",meaning:"银行",level:"A2"},{word:"bar",phonetic:"/bɑː(r)/",partOfSpeech:"n.",meaning:"酒吧",level:"A2"},{word:"base",phonetic:"/beɪs/",partOfSpeech:"n.",meaning:"基础",level:"A2"},{word:"baseball",phonetic:"/ˈbeɪsbɔːl/",partOfSpeech:"n.",meaning:"棒球",level:"A2"},{word:"basic",phonetic:"/ˈbeɪsɪk/",partOfSpeech:"adj.",meaning:"基本的",level:"A2"},{word:"basis",phonetic:"/ˈbeɪsɪs/",partOfSpeech:"n.",meaning:"基础",level:"A2"},{word:"basket",phonetic:"/ˈbɑːskɪt/",partOfSpeech:"n.",meaning:"篮子",level:"A2"},{word:"basketball",phonetic:"/ˈbɑːskɪtbɔːl/",partOfSpeech:"n.",meaning:"篮球",level:"A2"},{word:"bath",phonetic:"/bɑːθ/",partOfSpeech:"n.",meaning:"洗澡",level:"A2"},{word:"bathroom",phonetic:"/ˈbɑːθruːm/",partOfSpeech:"n.",meaning:"浴室",level:"A2"},{word:"battery",phonetic:"/ˈbætəri/",partOfSpeech:"n.",meaning:"电池",level:"A2"},{word:"battle",phonetic:"/ˈbætl/",partOfSpeech:"n.",meaning:"战斗",level:"A2"},{word:"be",phonetic:"/bi/",partOfSpeech:"v.",meaning:"是",level:"A2"},{word:"beach",phonetic:"/biːtʃ/",partOfSpeech:"n.",meaning:"海滩",level:"A2"},{word:"bean",phonetic:"/biːn/",partOfSpeech:"n.",meaning:"豆子",level:"A2"},{word:"bear",phonetic:"/beə(r)/",partOfSpeech:"n.",meaning:"熊",level:"A2"},{word:"beat",phonetic:"/biːt/",partOfSpeech:"v.",meaning:"打败",level:"A2"},{word:"beauty",phonetic:"/ˈbjuːti/",partOfSpeech:"n.",meaning:"美丽",level:"A2"},{word:"because",phonetic:"/bɪˈkɒz/",partOfSpeech:"conj.",meaning:"因为",level:"A2"},{word:"become",phonetic:"/bɪˈkʌm/",partOfSpeech:"v.",meaning:"变成",level:"A2"},{word:"bed",phonetic:"/bed/",partOfSpeech:"n.",meaning:"床",level:"A2"},{word:"bedroom",phonetic:"/ˈbedruːm/",partOfSpeech:"n.",meaning:"卧室",level:"A2"},{word:"beef",phonetic:"/biːf/",partOfSpeech:"n.",meaning:"牛肉",level:"A2"},{word:"beer",phonetic:"/bɪə(r)/",partOfSpeech:"n.",meaning:"啤酒",level:"A2"},{word:"before",phonetic:"/bɪˈfɔː(r)/",partOfSpeech:"prep.",meaning:"在…之前",level:"A2"},{word:"begin",phonetic:"/bɪˈɡɪn/",partOfSpeech:"v.",meaning:"开始",level:"A2"},{word:"beginning",phonetic:"/bɪˈɡɪnɪŋ/",partOfSpeech:"n.",meaning:"开始",level:"A2"},{word:"behave",phonetic:"/bɪˈheɪv/",partOfSpeech:"v.",meaning:"表现",level:"A2"},{word:"behaviour",phonetic:"/bɪˈheɪvjə(r)/",partOfSpeech:"n.",meaning:"行为",level:"A2"},{word:"behind",phonetic:"/bɪˈhaɪnd/",partOfSpeech:"prep.",meaning:"在…后面",level:"A2"},{word:"believe",phonetic:"/bɪˈliːv/",partOfSpeech:"v.",meaning:"相信",level:"A2"},{word:"bell",phonetic:"/bel/",partOfSpeech:"n.",meaning:"铃",level:"A2"},{word:"belong",phonetic:"/bɪˈlɒŋ/",partOfSpeech:"v.",meaning:"属于",level:"A2"},{word:"below",phonetic:"/bɪˈləʊ/",partOfSpeech:"prep.",meaning:"在…下面",level:"A2"},{word:"belt",phonetic:"/belt/",partOfSpeech:"n.",meaning:"腰带",level:"A2"},{word:"benefit",phonetic:"/ˈbenɪfɪt/",partOfSpeech:"n.",meaning:"好处",level:"A2"},{word:"best",phonetic:"/best/",partOfSpeech:"adj.",meaning:"最好的",level:"A2"},{word:"better",phonetic:"/ˈbetə(r)/",partOfSpeech:"adj.",meaning:"更好的",level:"A2"},{word:"between",phonetic:"/bɪˈtwiːn/",partOfSpeech:"prep.",meaning:"在…之间",level:"A2"},{word:"beyond",phonetic:"/bɪˈjɒnd/",partOfSpeech:"prep.",meaning:"超越",level:"A2"},{word:"bicycle",phonetic:"/ˈbaɪsɪkl/",partOfSpeech:"n.",meaning:"自行车",level:"A2"},{word:"big",phonetic:"/bɪɡ/",partOfSpeech:"adj.",meaning:"大的",level:"A2"},{word:"bike",phonetic:"/baɪk/",partOfSpeech:"n.",meaning:"自行车",level:"A2"},{word:"bill",phonetic:"/bɪl/",partOfSpeech:"n.",meaning:"账单",level:"A2"},{word:"billion",phonetic:"/ˈbɪljən/",partOfSpeech:"n.",meaning:"十亿",level:"A2"},{word:"bin",phonetic:"/bɪn/",partOfSpeech:"n.",meaning:"垃圾桶",level:"A2"},{word:"biology",phonetic:"/baɪˈɒlədʒi/",partOfSpeech:"n.",meaning:"生物学",level:"A2"},{word:"bird",phonetic:"/bɜːd/",partOfSpeech:"n.",meaning:"鸟",level:"A2"},{word:"birth",phonetic:"/bɜːθ/",partOfSpeech:"n.",meaning:"出生",level:"A2"},{word:"birthday",phonetic:"/ˈbɜːθdeɪ/",partOfSpeech:"n.",meaning:"生日",level:"A2"},{word:"biscuit",phonetic:"/ˈbɪskɪt/",partOfSpeech:"n.",meaning:"饼干",level:"A2"},{word:"bit",phonetic:"/bɪt/",partOfSpeech:"n.",meaning:"一点",level:"A2"},{word:"black",phonetic:"/blæk/",partOfSpeech:"adj.",meaning:"黑色",level:"A2"},{word:"blame",phonetic:"/bleɪm/",partOfSpeech:"v.",meaning:"责备",level:"A2"},{word:"blank",phonetic:"/blæŋk/",partOfSpeech:"adj.",meaning:"空白的",level:"A2"},{word:"blind",phonetic:"/blaɪnd/",partOfSpeech:"adj.",meaning:"盲的",level:"A2"},{word:"block",phonetic:"/blɒk/",partOfSpeech:"n.",meaning:"街区",level:"A2"},{word:"blonde",phonetic:"/blɒnd/",partOfSpeech:"adj.",meaning:"金发的",level:"A2"},{word:"blood",phonetic:"/blʌd/",partOfSpeech:"n.",meaning:"血",level:"A2"},{word:"blow",phonetic:"/bləʊ/",partOfSpeech:"v.",meaning:"吹",level:"A2"},{word:"blue",phonetic:"/bluː/",partOfSpeech:"adj.",meaning:"蓝色",level:"A2"},{word:"board",phonetic:"/bɔːd/",partOfSpeech:"n.",meaning:"木板",level:"A2"},{word:"boat",phonetic:"/bəʊt/",partOfSpeech:"n.",meaning:"船",level:"A2"},{word:"body",phonetic:"/ˈbɒdi/",partOfSpeech:"n.",meaning:"身体",level:"A2"},{word:"boil",phonetic:"/bɔɪl/",partOfSpeech:"v.",meaning:"煮沸",level:"A2"},{word:"bomb",phonetic:"/bɒm/",partOfSpeech:"n.",meaning:"炸弹",level:"A2"},{word:"bone",phonetic:"/bəʊn/",partOfSpeech:"n.",meaning:"骨头",level:"A2"},{word:"book",phonetic:"/bʊk/",partOfSpeech:"n.",meaning:"书",level:"A2"},{word:"boot",phonetic:"/buːt/",partOfSpeech:"n.",meaning:"靴子",level:"A2"},{word:"border",phonetic:"/ˈbɔːdə(r)/",partOfSpeech:"n.",meaning:"边界",level:"A2"},{word:"bored",phonetic:"/bɔːd/",partOfSpeech:"adj.",meaning:"无聊的",level:"A2"},{word:"boring",phonetic:"/ˈbɔːrɪŋ/",partOfSpeech:"adj.",meaning:"无聊的",level:"A2"},{word:"born",phonetic:"/bɔːn/",partOfSpeech:"adj.",meaning:"出生",level:"A2"},{word:"borrow",phonetic:"/ˈbɒrəʊ/",partOfSpeech:"v.",meaning:"借",level:"A2"},{word:"boss",phonetic:"/bɒs/",partOfSpeech:"n.",meaning:"老板",level:"A2"},{word:"both",phonetic:"/bəʊθ/",partOfSpeech:"pron.",meaning:"两者都",level:"A2"},{word:"bother",phonetic:"/ˈbɒðə(r)/",partOfSpeech:"v.",meaning:"打扰",level:"A2"},{word:"bottle",phonetic:"/ˈbɒtl/",partOfSpeech:"n.",meaning:"瓶子",level:"A2"},{word:"bottom",phonetic:"/ˈbɒtəm/",partOfSpeech:"n.",meaning:"底部",level:"A2"},{word:"bowl",phonetic:"/bəʊl/",partOfSpeech:"n.",meaning:"碗",level:"A2"},{word:"box",phonetic:"/bɒks/",partOfSpeech:"n.",meaning:"盒子",level:"A2"},{word:"boy",phonetic:"/bɔɪ/",partOfSpeech:"n.",meaning:"男孩",level:"A2"},{word:"brain",phonetic:"/breɪn/",partOfSpeech:"n.",meaning:"大脑",level:"A2"},{word:"branch",phonetic:"/brɑːntʃ/",partOfSpeech:"n.",meaning:"树枝",level:"A2"},{word:"brave",phonetic:"/breɪv/",partOfSpeech:"adj.",meaning:"勇敢的",level:"A2"},{word:"bread",phonetic:"/bred/",partOfSpeech:"n.",meaning:"面包",level:"A2"},{word:"break",phonetic:"/breɪk/",partOfSpeech:"v.",meaning:"打破",level:"A2"},{word:"breakfast",phonetic:"/ˈbrekfəst/",partOfSpeech:"n.",meaning:"早餐",level:"A2"},{word:"breast",phonetic:"/brest/",partOfSpeech:"n.",meaning:"乳房",level:"A2"},{word:"breath",phonetic:"/breθ/",partOfSpeech:"n.",meaning:"呼吸",level:"A2"},{word:"breathe",phonetic:"/briːð/",partOfSpeech:"v.",meaning:"呼吸",level:"A2"},{word:"brick",phonetic:"/brɪk/",partOfSpeech:"n.",meaning:"砖",level:"A2"},{word:"bridge",phonetic:"/brɪdʒ/",partOfSpeech:"n.",meaning:"桥",level:"A2"},{word:"brief",phonetic:"/briːf/",partOfSpeech:"adj.",meaning:"简短的",level:"A2"},{word:"bright",phonetic:"/braɪt/",partOfSpeech:"adj.",meaning:"明亮的",level:"A2"},{word:"brilliant",phonetic:"/ˈbrɪliənt/",partOfSpeech:"adj.",meaning:"杰出的",level:"A2"},{word:"bring",phonetic:"/brɪŋ/",partOfSpeech:"v.",meaning:"带来",level:"A2"},{word:"broad",phonetic:"/brɔːd/",partOfSpeech:"adj.",meaning:"宽阔的",level:"A2"},{word:"brother",phonetic:"/ˈbrʌðə(r)/",partOfSpeech:"n.",meaning:"兄弟",level:"A2"},{word:"brown",phonetic:"/braʊn/",partOfSpeech:"adj.",meaning:"棕色",level:"A2"},{word:"brush",phonetic:"/brʌʃ/",partOfSpeech:"n.",meaning:"刷子",level:"A2"},{word:"bubble",phonetic:"/ˈbʌbl/",partOfSpeech:"n.",meaning:"气泡",level:"A2"},{word:"budget",phonetic:"/ˈbʌdʒɪt/",partOfSpeech:"n.",meaning:"预算",level:"A2"},{word:"build",phonetic:"/bɪld/",partOfSpeech:"v.",meaning:"建造",level:"A2"},{word:"building",phonetic:"/ˈbɪldɪŋ/",partOfSpeech:"n.",meaning:"建筑物",level:"A2"},{word:"bullet",phonetic:"/ˈbʊlɪt/",partOfSpeech:"n.",meaning:"子弹",level:"A2"},{word:"bunch",phonetic:"/bʌntʃ/",partOfSpeech:"n.",meaning:"一束",level:"A2"},{word:"burn",phonetic:"/bɜːn/",partOfSpeech:"v.",meaning:"燃烧",level:"A2"},{word:"bury",phonetic:"/ˈberi/",partOfSpeech:"v.",meaning:"埋葬",level:"A2"},{word:"bus",phonetic:"/bʌs/",partOfSpeech:"n.",meaning:"公共汽车",level:"A2"},{word:"bush",phonetic:"/bʊʃ/",partOfSpeech:"n.",meaning:"灌木",level:"A2"},{word:"business",phonetic:"/ˈbɪznəs/",partOfSpeech:"n.",meaning:"商业",level:"A2"},{word:"busy",phonetic:"/ˈbɪzi/",partOfSpeech:"adj.",meaning:"忙碌的",level:"A2"},{word:"but",phonetic:"/bʌt/",partOfSpeech:"conj.",meaning:"但是",level:"A2"},{word:"butter",phonetic:"/ˈbʌtə(r)/",partOfSpeech:"n.",meaning:"黄油",level:"A2"},{word:"button",phonetic:"/ˈbʌtn/",partOfSpeech:"n.",meaning:"按钮",level:"A2"},{word:"buy",phonetic:"/baɪ/",partOfSpeech:"v.",meaning:"买",level:"A2"},{word:"by",phonetic:"/baɪ/",partOfSpeech:"prep.",meaning:"通过",level:"A2"},{word:"bye",phonetic:"/baɪ/",partOfSpeech:"int.",meaning:"再见",level:"A2"},
+  {word:"abandon",phonetic:"/əˈbændən/",partOfSpeech:"v.",meaning:"放弃",level:"B1"},{word:"ability",phonetic:"/əˈbɪləti/",partOfSpeech:"n.",meaning:"能力",level:"B1"},{word:"absence",phonetic:"/ˈæbsəns/",partOfSpeech:"n.",meaning:"缺席",level:"B1"},{word:"absent",phonetic:"/ˈæbsənt/",partOfSpeech:"adj.",meaning:"缺席的",level:"B1"},{word:"absolute",phonetic:"/ˈæbsəluːt/",partOfSpeech:"adj.",meaning:"绝对的",level:"B1"},{word:"absolutely",phonetic:"/ˈæbsəluːtli/",partOfSpeech:"adv.",meaning:"绝对地",level:"B1"},{word:"absorb",phonetic:"/əbˈzɔːb/",partOfSpeech:"v.",meaning:"吸收",level:"B1"},{word:"abstract",phonetic:"/ˈæbstrækt/",partOfSpeech:"adj.",meaning:"抽象的",level:"B1"},{word:"abuse",phonetic:"/əˈbjuːs/",partOfSpeech:"n.",meaning:"滥用",level:"B1"},{word:"academic",phonetic:"/ˌækəˈdemɪk/",partOfSpeech:"adj.",meaning:"学术的",level:"B1"},{word:"accent",phonetic:"/ˈæksent/",partOfSpeech:"n.",meaning:"口音",level:"B1"},{word:"accept",phonetic:"/əkˈsept/",partOfSpeech:"v.",meaning:"接受",level:"B1"},{word:"access",phonetic:"/ˈækses/",partOfSpeech:"n.",meaning:"进入",level:"B1"},{word:"accident",phonetic:"/ˈæksɪdənt/",partOfSpeech:"n.",meaning:"事故",level:"B1"},{word:"accommodation",phonetic:"/əˌkɒməˈdeɪʃn/",partOfSpeech:"n.",meaning:"住宿",level:"B1"},{word:"accompany",phonetic:"/əˈkʌmpəni/",partOfSpeech:"v.",meaning:"陪伴",level:"B1"},{word:"accomplish",phonetic:"/əˈkʌmplɪʃ/",partOfSpeech:"v.",meaning:"完成",level:"B1"},{word:"accordance",phonetic:"/əˈkɔːdns/",partOfSpeech:"n.",meaning:"一致",level:"B1"},{word:"account",phonetic:"/əˈkaʊnt/",partOfSpeech:"n.",meaning:"账户",level:"B1"},{word:"accurate",phonetic:"/ˈækjərət/",partOfSpeech:"adj.",meaning:"准确的",level:"B1"},{word:"accuse",phonetic:"/əˈkjuːz/",partOfSpeech:"v.",meaning:"控告",level:"B1"},{word:"achieve",phonetic:"/əˈtʃiːv/",partOfSpeech:"v.",meaning:"达到",level:"B1"},{word:"achievement",phonetic:"/əˈtʃiːvmənt/",partOfSpeech:"n.",meaning:"成就",level:"B1"},{word:"acid",phonetic:"/ˈæsɪd/",partOfSpeech:"n.",meaning:"酸",level:"B1"},{word:"acknowledge",phonetic:"/əkˈnɒlɪdʒ/",partOfSpeech:"v.",meaning:"承认",level:"B1"},{word:"acquire",phonetic:"/əˈkwaɪə(r)/",partOfSpeech:"v.",meaning:"获得",level:"B1"},{word:"across",phonetic:"/əˈkrɒs/",partOfSpeech:"prep.",meaning:"穿过",level:"B1"},{word:"act",phonetic:"/ækt/",partOfSpeech:"v.",meaning:"行动",level:"B1"},{word:"action",phonetic:"/ˈækʃn/",partOfSpeech:"n.",meaning:"行动",level:"B1"},{word:"active",phonetic:"/ˈæktɪv/",partOfSpeech:"adj.",meaning:"活跃的",level:"B1"},{word:"activity",phonetic:"/ækˈtɪvəti/",partOfSpeech:"n.",meaning:"活动",level:"B1"},{word:"actor",phonetic:"/ˈæktə(r)/",partOfSpeech:"n.",meaning:"演员",level:"B1"},{word:"actress",phonetic:"/ˈæktrəs/",partOfSpeech:"n.",meaning:"女演员",level:"B1"},{word:"actual",phonetic:"/ˈæktʃuəl/",partOfSpeech:"adj.",meaning:"实际的",level:"B1"},{word:"adapt",phonetic:"/əˈdæpt/",partOfSpeech:"v.",meaning:"适应",level:"B1"},{word:"add",phonetic:"/æd/",partOfSpeech:"v.",meaning:"添加",level:"B1"},{word:"addition",phonetic:"/əˈdɪʃn/",partOfSpeech:"n.",meaning:"加法",level:"B1"},{word:"additional",phonetic:"/əˈdɪʃənl/",partOfSpeech:"adj.",meaning:"额外的",level:"B1"},{word:"address",phonetic:"/əˈdres/",partOfSpeech:"n.",meaning:"地址",level:"B1"},{word:"administration",phonetic:"/ədˌmɪnɪˈstreɪʃn/",partOfSpeech:"n.",meaning:"管理",level:"B1"},{word:"admire",phonetic:"/ədˈmaɪə(r)/",partOfSpeech:"v.",meaning:"钦佩",level:"B1"},{word:"admit",phonetic:"/ədˈmɪt/",partOfSpeech:"v.",meaning:"承认",level:"B1"},{word:"adopt",phonetic:"/əˈdɒpt/",partOfSpeech:"v.",meaning:"收养",level:"B1"},{word:"adult",phonetic:"/ˈædʌlt/",partOfSpeech:"n.",meaning:"成年人",level:"B1"},{word:"advance",phonetic:"/ədˈvɑːns/",partOfSpeech:"n.",meaning:"前进",level:"B1"},{word:"advanced",phonetic:"/ədˈvɑːnst/",partOfSpeech:"adj.",meaning:"高级的",level:"B1"},{word:"advantage",phonetic:"/ədˈvɑːntɪdʒ/",partOfSpeech:"n.",meaning:"优势",level:"B1"},{word:"adventure",phonetic:"/ədˈventʃə(r)/",partOfSpeech:"n.",meaning:"冒险",level:"B1"},{word:"advertise",phonetic:"/ˈædvətaɪz/",partOfSpeech:"v.",meaning:"做广告",level:"B1"},{word:"advertisement",phonetic:"/ədˈvɜːtɪsmənt/",partOfSpeech:"n.",meaning:"广告",level:"B1"},{word:"advice",phonetic:"/ədˈvaɪs/",partOfSpeech:"n.",meaning:"建议",level:"B1"},{word:"advise",phonetic:"/ədˈvaɪz/",partOfSpeech:"v.",meaning:"建议",level:"B1"},{word:"affair",phonetic:"/əˈfeə(r)/",partOfSpeech:"n.",meaning:"事务",level:"B1"},{word:"affect",phonetic:"/əˈfekt/",partOfSpeech:"v.",meaning:"影响",level:"B1"},{word:"afford",phonetic:"/əˈfɔːd/",partOfSpeech:"v.",meaning:"负担得起",level:"B1"},{word:"afraid",phonetic:"/əˈfreɪd/",partOfSpeech:"adj.",meaning:"害怕的",level:"B1"},{word:"after",phonetic:"/ˈɑːftə(r)/",partOfSpeech:"prep.",meaning:"在…之后",level:"B1"},{word:"afternoon",phonetic:"/ˌɑːftəˈnuːn/",partOfSpeech:"n.",meaning:"下午",level:"B1"},{word:"again",phonetic:"/əˈɡen/",partOfSpeech:"adv.",meaning:"再一次",level:"B1"},{word:"against",phonetic:"/əˈɡenst/",partOfSpeech:"prep.",meaning:"反对",level:"B1"},{word:"age",phonetic:"/eɪdʒ/",partOfSpeech:"n.",meaning:"年龄",level:"B1"},{word:"aged",phonetic:"/ˈeɪdʒɪd/",partOfSpeech:"adj.",meaning:"年老的",level:"B1"},{word:"agency",phonetic:"/ˈeɪdʒənsi/",partOfSpeech:"n.",meaning:"代理",level:"B1"},{word:"agent",phonetic:"/ˈeɪdʒənt/",partOfSpeech:"n.",meaning:"代理人",level:"B1"},{word:"aggressive",phonetic:"/əˈɡresɪv/",partOfSpeech:"adj.",meaning:"侵略的",level:"B1"},{word:"ago",phonetic:"/əˈɡəʊ/",partOfSpeech:"adv.",meaning:"以前",level:"B1"},{word:"agree",phonetic:"/əˈɡriː/",partOfSpeech:"v.",meaning:"同意",level:"B1"},{word:"agreement",phonetic:"/əˈɡriːmənt/",partOfSpeech:"n.",meaning:"协议",level:"B1"},{word:"agricultural",phonetic:"/ˌæɡrɪˈkʌltʃərəl/",partOfSpeech:"adj.",meaning:"农业的",level:"B1"},{word:"agriculture",phonetic:"/ˈæɡrɪkʌltʃə(r)/",partOfSpeech:"n.",meaning:"农业",level:"B1"},{word:"ahead",phonetic:"/əˈhed/",partOfSpeech:"adv.",meaning:"在前面",level:"B1"},{word:"aid",phonetic:"/eɪd/",partOfSpeech:"n.",meaning:"援助",level:"B1"},{word:"aim",phonetic:"/eɪm/",partOfSpeech:"n.",meaning:"目标",level:"B1"},{word:"air",phonetic:"/eə(r)/",partOfSpeech:"n.",meaning:"空气",level:"B1"},{word:"aircraft",phonetic:"/ˈeəkrɑːft/",partOfSpeech:"n.",meaning:"飞机",level:"B1"},{word:"airline",phonetic:"/ˈeəlaɪn/",partOfSpeech:"n.",meaning:"航空公司",level:"B1"},{word:"airport",phonetic:"/ˈeəpɔːt/",partOfSpeech:"n.",meaning:"机场",level:"B1"},{word:"alarm",phonetic:"/əˈlɑːm/",partOfSpeech:"n.",meaning:"警报",level:"B1"},{word:"alcohol",phonetic:"/ˈælkəhɒl/",partOfSpeech:"n.",meaning:"酒精",level:"B1"},{word:"alcoholic",phonetic:"/ˌælkəˈhɒlɪk/",partOfSpeech:"adj.",meaning:"酒精的",level:"B1"},{word:"alive",phonetic:"/əˈlaɪv/",partOfSpeech:"adj.",meaning:"活着的",level:"B1"},{word:"all",phonetic:"/ɔːl/",partOfSpeech:"adj.",meaning:"全部",level:"B1"},{word:"allow",phonetic:"/əˈlaʊ/",partOfSpeech:"v.",meaning:"允许",level:"B1"},{word:"ally",phonetic:"/ˈælaɪ/",partOfSpeech:"n.",meaning:"盟友",level:"B1"},{word:"almost",phonetic:"/ˈɔːlməʊst/",partOfSpeech:"adv.",meaning:"几乎",level:"B1"},{word:"alone",phonetic:"/əˈləʊn/",partOfSpeech:"adj.",meaning:"独自",level:"B1"},{word:"along",phonetic:"/əˈlɒŋ/",partOfSpeech:"prep.",meaning:"沿着",level:"B1"},{word:"already",phonetic:"/ɔːlˈredi/",partOfSpeech:"adv.",meaning:"已经",level:"B1"},{word:"also",phonetic:"/ˈɔːlsəʊ/",partOfSpeech:"adv.",meaning:"也",level:"B1"},{word:"alter",phonetic:"/ˈɔːltə(r)/",partOfSpeech:"v.",meaning:"改变",level:"B1"},{word:"alternative",phonetic:"/ɔːlˈtɜːnətɪv/",partOfSpeech:"adj.",meaning:"替代的",level:"B1"},{word:"although",phonetic:"/ɔːlˈðəʊ/",partOfSpeech:"conj.",meaning:"虽然",level:"B1"},{word:"altogether",phonetic:"/ˌɔːltəˈɡeðə(r)/",partOfSpeech:"adv.",meaning:"总共",level:"B1"},{word:"always",phonetic:"/ˈɔːlweɪz/",partOfSpeech:"adv.",meaning:"总是",level:"B1"},{word:"amaze",phonetic:"/əˈmeɪz/",partOfSpeech:"v.",meaning:"使惊奇",level:"B1"},{word:"amazed",phonetic:"/əˈmeɪzd/",partOfSpeech:"adj.",meaning:"惊奇的",level:"B1"},{word:"amazing",phonetic:"/əˈmeɪzɪŋ/",partOfSpeech:"adj.",meaning:"令人惊奇的",level:"B1"},{word:"ambition",phonetic:"/æmˈbɪʃn/",partOfSpeech:"n.",meaning:"雄心",level:"B1"},{word:"ambitious",phonetic:"/æmˈbɪʃəs/",partOfSpeech:"adj.",meaning:"有雄心的",level:"B1"},{word:"among",phonetic:"/əˈmʌŋ/",partOfSpeech:"prep.",meaning:"在…之中",level:"B1"},{word:"amount",phonetic:"/əˈmaʊnt/",partOfSpeech:"n.",meaning:"数量",level:"B1"},{word:"amuse",phonetic:"/əˈmjuːz/",partOfSpeech:"v.",meaning:"逗乐",level:"B1"},{word:"amused",phonetic:"/əˈmjuːzd/",partOfSpeech:"adj.",meaning:"逗乐的",level:"B1"},{word:"amusement",phonetic:"/əˈmjuːzmənt/",partOfSpeech:"n.",meaning:"娱乐",level:"B1"},{word:"amusing",phonetic:"/əˈmjuːzɪŋ/",partOfSpeech:"adj.",meaning:"有趣的",level:"B1"},{word:"analyse",phonetic:"/ˈænəlaɪz/",partOfSpeech:"v.",meaning:"分析",level:"B1"},{word:"analysis",phonetic:"/əˈnæləsɪs/",partOfSpeech:"n.",meaning:"分析",level:"B1"},{word:"ancient",phonetic:"/ˈeɪnʃənt/",partOfSpeech:"adj.",meaning:"古代的",level:"B1"},{word:"and",phonetic:"/ænd/",partOfSpeech:"conj.",meaning:"和",level:"B1"},{word:"anger",phonetic:"/ˈæŋɡə(r)/",partOfSpeech:"n.",meaning:"愤怒",level:"B1"},{word:"angle",phonetic:"/ˈæŋɡl/",partOfSpeech:"n.",meaning:"角度",level:"B1"},{word:"angry",phonetic:"/ˈæŋɡri/",partOfSpeech:"adj.",meaning:"生气的",level:"B1"},{word:"animal",phonetic:"/ˈænɪml/",partOfSpeech:"n.",meaning:"动物",level:"B1"},{word:"annoy",phonetic:"/əˈnɔɪ/",partOfSpeech:"v.",meaning:"惹恼",level:"B1"},{word:"annoyed",phonetic:"/əˈnɔɪd/",partOfSpeech:"adj.",meaning:"恼怒的",level:"B1"},{word:"annoying",phonetic:"/əˈnɔɪɪŋ/",partOfSpeech:"adj.",meaning:"烦人的",level:"B1"},{word:"annual",phonetic:"/ˈænjuəl/",partOfSpeech:"adj.",meaning:"每年的",level:"B1"},{word:"another",phonetic:"/əˈnʌðə(r)/",partOfSpeech:"pron.",meaning:"另一个",level:"B1"},{word:"answer",phonetic:"/ˈɑːnsə(r)/",partOfSpeech:"n.",meaning:"答案",level:"B1"},{word:"anxious",phonetic:"/ˈæŋkʃəs/",partOfSpeech:"adj.",meaning:"焦虑的",level:"B1"},{word:"any",phonetic:"/ˈeni/",partOfSpeech:"adj.",meaning:"任何",level:"B1"},{word:"anybody",phonetic:"/ˈeni.bɒdi/",partOfSpeech:"pron.",meaning:"任何人",level:"B1"},{word:"anyone",phonetic:"/ˈeni.wʌn/",partOfSpeech:"pron.",meaning:"任何人",level:"B1"},{word:"anything",phonetic:"/ˈeni.θɪŋ/",partOfSpeech:"pron.",meaning:"任何事",level:"B1"},{word:"anyway",phonetic:"/ˈeniweɪ/",partOfSpeech:"adv.",meaning:"无论如何",level:"B1"},{word:"anywhere",phonetic:"/ˈeniweə(r)/",partOfSpeech:"adv.",meaning:"任何地方",level:"B1"},{word:"apart",phonetic:"/əˈpɑːt/",partOfSpeech:"adv.",meaning:"分开",level:"B1"},{word:"apartment",phonetic:"/əˈpɑːtmənt/",partOfSpeech:"n.",meaning:"公寓",level:"B1"},{word:"apologize",phonetic:"/əˈpɒlədʒaɪz/",partOfSpeech:"v.",meaning:"道歉",level:"B1"},{word:"apparent",phonetic:"/əˈpærənt/",partOfSpeech:"adj.",meaning:"明显的",level:"B1"},{word:"apparently",phonetic:"/əˈpærəntli/",partOfSpeech:"adv.",meaning:"显然",level:"B1"},{word:"appear",phonetic:"/əˈpɪə(r)/",partOfSpeech:"v.",meaning:"出现",level:"B1"},{word:"appearance",phonetic:"/əˈpɪərəns/",partOfSpeech:"n.",meaning:"外貌",level:"B1"},{word:"application",phonetic:"/ˌæplɪˈkeɪʃn/",partOfSpeech:"n.",meaning:"申请",level:"B1"},{word:"apply",phonetic:"/əˈplaɪ/",partOfSpeech:"v.",meaning:"申请",level:"B1"},{word:"appoint",phonetic:"/əˈpɔɪnt/",partOfSpeech:"v.",meaning:"任命",level:"B1"},{word:"appointment",phonetic:"/əˈpɔɪntmənt/",partOfSpeech:"n.",meaning:"约会",level:"B1"},{word:"appreciate",phonetic:"/əˈpriːʃieɪt/",partOfSpeech:"v.",meaning:"感激",level:"B1"},{word:"approach",phonetic:"/əˈprəʊtʃ/",partOfSpeech:"n.",meaning:"接近",level:"B1"},{word:"appropriate",phonetic:"/əˈprəʊpriət/",partOfSpeech:"adj.",meaning:"适当的",level:"B1"},{word:"approve",phonetic:"/əˈpruːv/",partOfSpeech:"v.",meaning:"批准",level:"B1"},{word:"architect",phonetic:"/ˈɑːkɪtekt/",partOfSpeech:"n.",meaning:"建筑师",level:"B1"},{word:"architecture",phonetic:"/ˈɑːkɪtektʃə(r)/",partOfSpeech:"n.",meaning:"建筑",level:"B1"},{word:"area",phonetic:"/ˈeəriə/",partOfSpeech:"n.",meaning:"区域",level:"B1"},{word:"argue",phonetic:"/ˈɑːɡjuː/",partOfSpeech:"v.",meaning:"争论",level:"B1"},{word:"argument",phonetic:"/ˈɑːɡjumənt/",partOfSpeech:"n.",meaning:"论点",level:"B1"},{word:"arise",phonetic:"/əˈraɪz/",partOfSpeech:"v.",meaning:"产生",level:"B1"},{word:"arm",phonetic:"/ɑːm/",partOfSpeech:"n.",meaning:"手臂",level:"B1"},{word:"armed",phonetic:"/ɑːmd/",partOfSpeech:"adj.",meaning:"武装的",level:"B1"},{word:"army",phonetic:"/ˈɑːmi/",partOfSpeech:"n.",meaning:"军队",level:"B1"},{word:"arrange",phonetic:"/əˈreɪndʒ/",partOfSpeech:"v.",meaning:"安排",level:"B1"},{word:"arrangement",phonetic:"/əˈreɪndʒmənt/",partOfSpeech:"n.",meaning:"安排",level:"B1"},{word:"arrest",phonetic:"/əˈrest/",partOfSpeech:"v.",meaning:"逮捕",level:"B1"},{word:"arrival",phonetic:"/əˈraɪvl/",partOfSpeech:"n.",meaning:"到达",level:"B1"},{word:"arrive",phonetic:"/əˈraɪv/",partOfSpeech:"v.",meaning:"到达",level:"B1"},{word:"art",phonetic:"/ɑːt/",partOfSpeech:"n.",meaning:"艺术",level:"B1"},{word:"article",phonetic:"/ˈɑːtɪkl/",partOfSpeech:"n.",meaning:"文章",level:"B1"},{word:"artificial",phonetic:"/ˌɑːtɪˈfɪʃl/",partOfSpeech:"adj.",meaning:"人造的",level:"B1"},{word:"artist",phonetic:"/ˈɑːtɪst/",partOfSpeech:"n.",meaning:"艺术家",level:"B1"},{word:"as",phonetic:"/æz/",partOfSpeech:"conj.",meaning:"如同",level:"B1"},{word:"ashamed",phonetic:"/əˈʃeɪmd/",partOfSpeech:"adj.",meaning:"羞愧的",level:"B1"},{word:"aside",phonetic:"/əˈsaɪd/",partOfSpeech:"adv.",meaning:"在旁边",level:"B1"},{word:"asleep",phonetic:"/əˈsliːp/",partOfSpeech:"adj.",meaning:"睡着的",level:"B1"},{word:"aspect",phonetic:"/ˈæspekt/",partOfSpeech:"n.",meaning:"方面",level:"B1"},{word:"assess",phonetic:"/əˈses/",partOfSpeech:"v.",meaning:"评估",level:"B1"},{word:"assessment",phonetic:"/əˈsesmənt/",partOfSpeech:"n.",meaning:"评估",level:"B1"},{word:"assignment",phonetic:"/əˈsaɪnmənt/",partOfSpeech:"n.",meaning:"任务",level:"B1"},{word:"assist",phonetic:"/əˈsɪst/",partOfSpeech:"v.",meaning:"协助",level:"B1"},{word:"assistant",phonetic:"/əˈsɪstənt/",partOfSpeech:"n.",meaning:"助手",level:"B1"},{word:"associate",phonetic:"/əˈsəʊʃieɪt/",partOfSpeech:"v.",meaning:"联系",level:"B1"},{word:"associated",phonetic:"/əˈsəʊʃieɪtɪd/",partOfSpeech:"adj.",meaning:"相关的",level:"B1"},{word:"association",phonetic:"/əˌsəʊsiˈeɪʃn/",partOfSpeech:"n.",meaning:"协会",level:"B1"},{word:"assume",phonetic:"/əˈsjuːm/",partOfSpeech:"v.",meaning:"假设",level:"B1"},{word:"assumption",phonetic:"/əˈsʌmpʃn/",partOfSpeech:"n.",meaning:"假设",level:"B1"},{word:"assure",phonetic:"/əˈʃʊə(r)/",partOfSpeech:"v.",meaning:"保证",level:"B1"},{word:"atmosphere",phonetic:"/ˈætməsfɪə(r)/",partOfSpeech:"n.",meaning:"大气",level:"B1"},{word:"attach",phonetic:"/əˈtætʃ/",partOfSpeech:"v.",meaning:"附加",level:"B1"},{word:"attack",phonetic:"/əˈtæk/",partOfSpeech:"v.",meaning:"攻击",level:"B1"},{word:"attempt",phonetic:"/əˈtempt/",partOfSpeech:"n.",meaning:"尝试",level:"B1"},{word:"attend",phonetic:"/əˈtend/",partOfSpeech:"v.",meaning:"参加",level:"B1"},{word:"attention",phonetic:"/əˈtenʃn/",partOfSpeech:"n.",meaning:"注意",level:"B1"},{word:"attitude",phonetic:"/ˈætɪtjuːd/",partOfSpeech:"n.",meaning:"态度",level:"B1"},{word:"attract",phonetic:"/əˈtrækt/",partOfSpeech:"v.",meaning:"吸引",level:"B1"},{word:"attraction",phonetic:"/əˈtrækʃn/",partOfSpeech:"n.",meaning:"吸引力",level:"B1"},{word:"attractive",phonetic:"/əˈtræktɪv/",partOfSpeech:"adj.",meaning:"有吸引力的",level:"B1"},{word:"audience",phonetic:"/ˈɔːdiəns/",partOfSpeech:"n.",meaning:"观众",level:"B1"},{word:"author",phonetic:"/ˈɔːθə(r)/",partOfSpeech:"n.",meaning:"作者",level:"B1"},{word:"authority",phonetic:"/ɔːˈθɒrəti/",partOfSpeech:"n.",meaning:"权威",level:"B1"},{word:"automatic",phonetic:"/ˌɔːtəˈmætɪk/",partOfSpeech:"adj.",meaning:"自动的",level:"B1"},{word:"automatically",phonetic:"/ˌɔːtəˈmætɪkli/",partOfSpeech:"adv.",meaning:"自动地",level:"B1"},{word:"autumn",phonetic:"/ˈɔːtəm/",partOfSpeech:"n.",meaning:"秋天",level:"B1"},{word:"available",phonetic:"/əˈveɪləbl/",partOfSpeech:"adj.",meaning:"可用的",level:"B1"},{word:"average",phonetic:"/ˈævərɪdʒ/",partOfSpeech:"adj.",meaning:"平均的",level:"B1"},{word:"avoid",phonetic:"/əˈvɔɪd/",partOfSpeech:"v.",meaning:"避免",level:"B1"},{word:"award",phonetic:"/əˈwɔːd/",partOfSpeech:"n.",meaning:"奖励",level:"B1"},{word:"aware",phonetic:"/əˈweə(r)/",partOfSpeech:"adj.",meaning:"意识到的",level:"B1"},{word:"away",phonetic:"/əˈweɪ/",partOfSpeech:"adv.",meaning:"离开",level:"B1"},{word:"awful",phonetic:"/ˈɔːfl/",partOfSpeech:"adj.",meaning:"糟糕的",level:"B1"},{word:"baby",phonetic:"/ˈbeɪbi/",partOfSpeech:"n.",meaning:"婴儿",level:"B1"},{word:"back",phonetic:"/bæk/",partOfSpeech:"adv.",meaning:"背部",level:"B1"},{word:"background",phonetic:"/ˈbækɡraʊnd/",partOfSpeech:"n.",meaning:"背景",level:"B1"},{word:"backwards",phonetic:"/ˈbækwədz/",partOfSpeech:"adv.",meaning:"向后",level:"B1"},{word:"bacteria",phonetic:"/bækˈtɪəriə/",partOfSpeech:"n.",meaning:"细菌",level:"B1"},{word:"bad",phonetic:"/bæd/",partOfSpeech:"adj.",meaning:"坏的",level:"B1"},{word:"badly",phonetic:"/ˈbædli/",partOfSpeech:"adv.",meaning:"糟糕地",level:"B1"},{word:"bag",phonetic:"/bæɡ/",partOfSpeech:"n.",meaning:"包",level:"B1"},{word:"bake",phonetic:"/beɪk/",partOfSpeech:"v.",meaning:"烘烤",level:"B1"},{word:"balance",phonetic:"/ˈbæləns/",partOfSpeech:"n.",meaning:"平衡",level:"B1"},{word:"ball",phonetic:"/bɔːl/",partOfSpeech:"n.",meaning:"球",level:"B1"},{word:"ban",phonetic:"/bæn/",partOfSpeech:"v.",meaning:"禁止",level:"B1"},{word:"banana",phonetic:"/bəˈnɑːnə/",partOfSpeech:"n.",meaning:"香蕉",level:"B1"},{word:"band",phonetic:"/bænd/",partOfSpeech:"n.",meaning:"乐队",level:"B1"},{word:"bank",phonetic:"/bæŋk/",partOfSpeech:"n.",meaning:"银行",level:"B1"},{word:"bar",phonetic:"/bɑː(r)/",partOfSpeech:"n.",meaning:"酒吧",level:"B1"},{word:"barrier",phonetic:"/ˈbæriə(r)/",partOfSpeech:"n.",meaning:"障碍",level:"B1"},{word:"base",phonetic:"/beɪs/",partOfSpeech:"n.",meaning:"基础",level:"B1"},{word:"baseball",phonetic:"/ˈbeɪsbɔːl/",partOfSpeech:"n.",meaning:"棒球",level:"B1"},{word:"basic",phonetic:"/ˈbeɪsɪk/",partOfSpeech:"adj.",meaning:"基本的",level:"B1"},{word:"basically",phonetic:"/ˈbeɪsɪkli/",partOfSpeech:"adv.",meaning:"基本上",level:"B1"},{word:"basis",phonetic:"/ˈbeɪsɪs/",partOfSpeech:"n.",meaning:"基础",level:"B1"},{word:"basket",phonetic:"/ˈbɑːskɪt/",partOfSpeech:"n.",meaning:"篮子",level:"B1"},{word:"basketball",phonetic:"/ˈbɑːskɪtbɔːl/",partOfSpeech:"n.",meaning:"篮球",level:"B1"},
+  {word:"abandon",phonetic:"/əˈbændən/",partOfSpeech:"v.",meaning:"放弃",level:"B2"},{word:"abroad",phonetic:"/əˈbrɔːd/",partOfSpeech:"adv.",meaning:"在国外",level:"B2"},{word:"absence",phonetic:"/ˈæbsəns/",partOfSpeech:"n.",meaning:"缺席",level:"B2"},{word:"absent",phonetic:"/ˈæbsənt/",partOfSpeech:"adj.",meaning:"缺席的",level:"B2"},{word:"absolute",phonetic:"/ˈæbsəluːt/",partOfSpeech:"adj.",meaning:"绝对的",level:"B2"},{word:"absolutely",phonetic:"/ˈæbsəluːtli/",partOfSpeech:"adv.",meaning:"绝对地",level:"B2"},{word:"absorb",phonetic:"/əbˈzɔːb/",partOfSpeech:"v.",meaning:"吸收",level:"B2"},{word:"abstract",phonetic:"/ˈæbstrækt/",partOfSpeech:"adj.",meaning:"抽象的",level:"B2"},{word:"abuse",phonetic:"/əˈbjuːs/",partOfSpeech:"n.",meaning:"滥用",level:"B2"},{word:"academic",phonetic:"/ˌækəˈdemɪk/",partOfSpeech:"adj.",meaning:"学术的",level:"B2"},{word:"accent",phonetic:"/ˈæksent/",partOfSpeech:"n.",meaning:"口音",level:"B2"},{word:"accept",phonetic:"/əkˈsept/",partOfSpeech:"v.",meaning:"接受",level:"B2"},{word:"access",phonetic:"/ˈækses/",partOfSpeech:"n.",meaning:"进入",level:"B2"},{word:"accident",phonetic:"/ˈæksɪdənt/",partOfSpeech:"n.",meaning:"事故",level:"B2"},{word:"accommodation",phonetic:"/əˌkɒməˈdeɪʃn/",partOfSpeech:"n.",meaning:"住宿",level:"B2"},{word:"accompany",phonetic:"/əˈkʌmpəni/",partOfSpeech:"v.",meaning:"陪伴",level:"B2"},{word:"accomplish",phonetic:"/əˈkʌmplɪʃ/",partOfSpeech:"v.",meaning:"完成",level:"B2"},{word:"accordance",phonetic:"/əˈkɔːdns/",partOfSpeech:"n.",meaning:"一致",level:"B2"},{word:"account",phonetic:"/əˈkaʊnt/",partOfSpeech:"n.",meaning:"账户",level:"B2"},{word:"accurate",phonetic:"/ˈækjərət/",partOfSpeech:"adj.",meaning:"准确的",level:"B2"},{word:"accuse",phonetic:"/əˈkjuːz/",partOfSpeech:"v.",meaning:"控告",level:"B2"},{word:"achieve",phonetic:"/əˈtʃiːv/",partOfSpeech:"v.",meaning:"达到",level:"B2"},{word:"achievement",phonetic:"/əˈtʃiːvmənt/",partOfSpeech:"n.",meaning:"成就",level:"B2"},{word:"acid",phonetic:"/ˈæsɪd/",partOfSpeech:"n.",meaning:"酸",level:"B2"},{word:"acknowledge",phonetic:"/əkˈnɒlɪdʒ/",partOfSpeech:"v.",meaning:"承认",level:"B2"},{word:"acquire",phonetic:"/əˈkwaɪə(r)/",partOfSpeech:"v.",meaning:"获得",level:"B2"},{word:"across",phonetic:"/əˈkrɒs/",partOfSpeech:"prep.",meaning:"穿过",level:"B2"},{word:"act",phonetic:"/ækt/",partOfSpeech:"v.",meaning:"行动",level:"B2"},{word:"action",phonetic:"/ˈækʃn/",partOfSpeech:"n.",meaning:"行动",level:"B2"},{word:"active",phonetic:"/ˈæktɪv/",partOfSpeech:"adj.",meaning:"活跃的",level:"B2"},{word:"activity",phonetic:"/ækˈtɪvəti/",partOfSpeech:"n.",meaning:"活动",level:"B2"},{word:"actor",phonetic:"/ˈæktə(r)/",partOfSpeech:"n.",meaning:"演员",level:"B2"},{word:"actress",phonetic:"/ˈæktrəs/",partOfSpeech:"n.",meaning:"女演员",level:"B2"},{word:"actual",phonetic:"/ˈæktʃuəl/",partOfSpeech:"adj.",meaning:"实际的",level:"B2"},{word:"adapt",phonetic:"/əˈdæpt/",partOfSpeech:"v.",meaning:"适应",level:"B2"},{word:"add",phonetic:"/æd/",partOfSpeech:"v.",meaning:"添加",level:"B2"},{word:"addition",phonetic:"/əˈdɪʃn/",partOfSpeech:"n.",meaning:"加法",level:"B2"},{word:"additional",phonetic:"/əˈdɪʃənl/",partOfSpeech:"adj.",meaning:"额外的",level:"B2"},{word:"address",phonetic:"/əˈdres/",partOfSpeech:"n.",meaning:"地址",level:"B2"},{word:"administration",phonetic:"/ədˌmɪnɪˈstreɪʃn/",partOfSpeech:"n.",meaning:"管理",level:"B2"},{word:"admire",phonetic:"/ədˈmaɪə(r)/",partOfSpeech:"v.",meaning:"钦佩",level:"B2"},{word:"admit",phonetic:"/ədˈmɪt/",partOfSpeech:"v.",meaning:"承认",level:"B2"},{word:"adopt",phonetic:"/əˈdɒpt/",partOfSpeech:"v.",meaning:"收养",level:"B2"},{word:"adult",phonetic:"/ˈædʌlt/",partOfSpeech:"n.",meaning:"成年人",level:"B2"},{word:"advance",phonetic:"/ədˈvɑːns/",partOfSpeech:"n.",meaning:"前进",level:"B2"},{word:"advanced",phonetic:"/ədˈvɑːnst/",partOfSpeech:"adj.",meaning:"高级的",level:"B2"},{word:"advantage",phonetic:"/ədˈvɑːntɪdʒ/",partOfSpeech:"n.",meaning:"优势",level:"B2"},{word:"adventure",phonetic:"/ədˈventʃə(r)/",partOfSpeech:"n.",meaning:"冒险",level:"B2"},{word:"advertise",phonetic:"/ˈædvətaɪz/",partOfSpeech:"v.",meaning:"做广告",level:"B2"},{word:"advertisement",phonetic:"/ədˈvɜːtɪsmənt/",partOfSpeech:"n.",meaning:"广告",level:"B2"},{word:"advice",phonetic:"/ədˈvaɪs/",partOfSpeech:"n.",meaning:"建议",level:"B2"},{word:"advise",phonetic:"/ədˈvaɪz/",partOfSpeech:"v.",meaning:"建议",level:"B2"},{word:"affair",phonetic:"/əˈfeə(r)/",partOfSpeech:"n.",meaning:"事务",level:"B2"},{word:"affect",phonetic:"/əˈfekt/",partOfSpeech:"v.",meaning:"影响",level:"B2"},{word:"afford",phonetic:"/əˈfɔːd/",partOfSpeech:"v.",meaning:"负担得起",level:"B2"},{word:"afraid",phonetic:"/əˈfreɪd/",partOfSpeech:"adj.",meaning:"害怕的",level:"B2"},{word:"after",phonetic:"/ˈɑːftə(r)/",partOfSpeech:"prep.",meaning:"在…之后",level:"B2"},{word:"afternoon",phonetic:"/ˌɑːftəˈnuːn/",partOfSpeech:"n.",meaning:"下午",level:"B2"},{word:"again",phonetic:"/əˈɡen/",partOfSpeech:"adv.",meaning:"再一次",level:"B2"},{word:"against",phonetic:"/əˈɡenst/",partOfSpeech:"prep.",meaning:"反对",level:"B2"},{word:"age",phonetic:"/eɪdʒ/",partOfSpeech:"n.",meaning:"年龄",level:"B2"},{word:"aged",phonetic:"/ˈeɪdʒɪd/",partOfSpeech:"adj.",meaning:"年老的",level:"B2"},{word:"agency",phonetic:"/ˈeɪdʒənsi/",partOfSpeech:"n.",meaning:"代理",level:"B2"},{word:"agent",phonetic:"/ˈeɪdʒənt/",partOfSpeech:"n.",meaning:"代理人",level:"B2"},{word:"aggressive",phonetic:"/əˈɡresɪv/",partOfSpeech:"adj.",meaning:"侵略的",level:"B2"},{word:"ago",phonetic:"/əˈɡəʊ/",partOfSpeech:"adv.",meaning:"以前",level:"B2"},{word:"agree",phonetic:"/əˈɡriː/",partOfSpeech:"v.",meaning:"同意",level:"B2"},{word:"agreement",phonetic:"/əˈɡriːmənt/",partOfSpeech:"n.",meaning:"协议",level:"B2"},{word:"agricultural",phonetic:"/ˌæɡrɪˈkʌltʃərəl/",partOfSpeech:"adj.",meaning:"农业的",level:"B2"},{word:"agriculture",phonetic:"/ˈæɡrɪkʌltʃə(r)/",partOfSpeech:"n.",meaning:"农业",level:"B2"},{word:"ahead",phonetic:"/əˈhed/",partOfSpeech:"adv.",meaning:"在前面",level:"B2"},{word:"aid",phonetic:"/eɪd/",partOfSpeech:"n.",meaning:"援助",level:"B2"},{word:"aim",phonetic:"/eɪm/",partOfSpeech:"n.",meaning:"目标",level:"B2"},{word:"air",phonetic:"/eə(r)/",partOfSpeech:"n.",meaning:"空气",level:"B2"},{word:"aircraft",phonetic:"/ˈeəkrɑːft/",partOfSpeech:"n.",meaning:"飞机",level:"B2"},{word:"airline",phonetic:"/ˈeəlaɪn/",partOfSpeech:"n.",meaning:"航空公司",level:"B2"},{word:"airport",phonetic:"/ˈeəpɔːt/",partOfSpeech:"n.",meaning:"机场",level:"B2"},{word:"alarm",phonetic:"/əˈlɑːm/",partOfSpeech:"n.",meaning:"警报",level:"B2"},{word:"alcohol",phonetic:"/ˈælkəhɒl/",partOfSpeech:"n.",meaning:"酒精",level:"B2"},{word:"alcoholic",phonetic:"/ˌælkəˈhɒlɪk/",partOfSpeech:"adj.",meaning:"酒精的",level:"B2"},{word:"alive",phonetic:"/əˈlaɪv/",partOfSpeech:"adj.",meaning:"活着的",level:"B2"},{word:"all",phonetic:"/ɔːl/",partOfSpeech:"adj.",meaning:"全部",level:"B2"},{word:"allow",phonetic:"/əˈlaʊ/",partOfSpeech:"v.",meaning:"允许",level:"B2"},{word:"ally",phonetic:"/ˈælaɪ/",partOfSpeech:"n.",meaning:"盟友",level:"B2"},{word:"almost",phonetic:"/ˈɔːlməʊst/",partOfSpeech:"adv.",meaning:"几乎",level:"B2"},{word:"alone",phonetic:"/əˈləʊn/",partOfSpeech:"adj.",meaning:"独自",level:"B2"},{word:"along",phonetic:"/əˈlɒŋ/",partOfSpeech:"prep.",meaning:"沿着",level:"B2"},{word:"already",phonetic:"/ɔːlˈredi/",partOfSpeech:"adv.",meaning:"已经",level:"B2"},{word:"also",phonetic:"/ˈɔːlsəʊ/",partOfSpeech:"adv.",meaning:"也",level:"B2"},{word:"alter",phonetic:"/ˈɔːltə(r)/",partOfSpeech:"v.",meaning:"改变",level:"B2"},{word:"alternative",phonetic:"/ɔːlˈtɜːnətɪv/",partOfSpeech:"adj.",meaning:"替代的",level:"B2"},{word:"although",phonetic:"/ɔːlˈðəʊ/",partOfSpeech:"conj.",meaning:"虽然",level:"B2"},{word:"altogether",phonetic:"/ˌɔːltəˈɡeðə(r)/",partOfSpeech:"adv.",meaning:"总共",level:"B2"},{word:"always",phonetic:"/ˈɔːlweɪz/",partOfSpeech:"adv.",meaning:"总是",level:"B2"},{word:"amaze",phonetic:"/əˈmeɪz/",partOfSpeech:"v.",meaning:"使惊奇",level:"B2"},{word:"amazed",phonetic:"/əˈmeɪzd/",partOfSpeech:"adj.",meaning:"惊奇的",level:"B2"},{word:"amazing",phonetic:"/əˈmeɪzɪŋ/",partOfSpeech:"adj.",meaning:"令人惊奇的",level:"B2"},{word:"ambition",phonetic:"/æmˈbɪʃn/",partOfSpeech:"n.",meaning:"雄心",level:"B2"},{word:"ambitious",phonetic:"/æmˈbɪʃəs/",partOfSpeech:"adj.",meaning:"有雄心的",level:"B2"},{word:"among",phonetic:"/əˈmʌŋ/",partOfSpeech:"prep.",meaning:"在…之中",level:"B2"},{word:"amount",phonetic:"/əˈmaʊnt/",partOfSpeech:"n.",meaning:"数量",level:"B2"},{word:"amuse",phonetic:"/əˈmjuːz/",partOfSpeech:"v.",meaning:"逗乐",level:"B2"},{word:"amused",phonetic:"/əˈmjuːzd/",partOfSpeech:"adj.",meaning:"逗乐的",level:"B2"},{word:"amusement",phonetic:"/əˈmjuːzmənt/",partOfSpeech:"n.",meaning:"娱乐",level:"B2"},{word:"amusing",phonetic:"/əˈmjuːzɪŋ/",partOfSpeech:"adj.",meaning:"有趣的",level:"B2"},{word:"analyse",phonetic:"/ˈænəlaɪz/",partOfSpeech:"v.",meaning:"分析",level:"B2"},{word:"analysis",phonetic:"/əˈnæləsɪs/",partOfSpeech:"n.",meaning:"分析",level:"B2"},{word:"ancient",phonetic:"/ˈeɪnʃənt/",partOfSpeech:"adj.",meaning:"古代的",level:"B2"},{word:"and",phonetic:"/ænd/",partOfSpeech:"conj.",meaning:"和",level:"B2"},{word:"anger",phonetic:"/ˈæŋɡə(r)/",partOfSpeech:"n.",meaning:"愤怒",level:"B2"},{word:"angle",phonetic:"/ˈæŋɡl/",partOfSpeech:"n.",meaning:"角度",level:"B2"},{word:"angry",phonetic:"/ˈæŋɡri/",partOfSpeech:"adj.",meaning:"生气的",level:"B2"},{word:"animal",phonetic:"/ˈænɪml/",partOfSpeech:"n.",meaning:"动物",level:"B2"},{word:"annoy",phonetic:"/əˈnɔɪ/",partOfSpeech:"v.",meaning:"惹恼",level:"B2"},{word:"annoyed",phonetic:"/əˈnɔɪd/",partOfSpeech:"adj.",meaning:"恼怒的",level:"B2"},{word:"annoying",phonetic:"/əˈnɔɪɪŋ/",partOfSpeech:"adj.",meaning:"烦人的",level:"B2"},{word:"annual",phonetic:"/ˈænjuəl/",partOfSpeech:"adj.",meaning:"每年的",level:"B2"},{word:"another",phonetic:"/əˈnʌðə(r)/",partOfSpeech:"pron.",meaning:"另一个",level:"B2"},{word:"answer",phonetic:"/ˈɑːnsə(r)/",partOfSpeech:"n.",meaning:"答案",level:"B2"},{word:"anxious",phonetic:"/ˈæŋkʃəs/",partOfSpeech:"adj.",meaning:"焦虑的",level:"B2"},{word:"any",phonetic:"/ˈeni/",partOfSpeech:"adj.",meaning:"任何",level:"B2"},{word:"anybody",phonetic:"/ˈeni.bɒdi/",partOfSpeech:"pron.",meaning:"任何人",level:"B2"},{word:"anyone",phonetic:"/ˈeni.wʌn/",partOfSpeech:"pron.",meaning:"任何人",level:"B2"},{word:"anything",phonetic:"/ˈeni.θɪŋ/",partOfSpeech:"pron.",meaning:"任何事",level:"B2"},{word:"anyway",phonetic:"/ˈeniweɪ/",partOfSpeech:"adv.",meaning:"无论如何",level:"B2"},{word:"anywhere",phonetic:"/ˈeniweə(r)/",partOfSpeech:"adv.",meaning:"任何地方",level:"B2"},{word:"apart",phonetic:"/əˈpɑːt/",partOfSpeech:"adv.",meaning:"分开",level:"B2"},{word:"apartment",phonetic:"/əˈpɑːtmənt/",partOfSpeech:"n.",meaning:"公寓",level:"B2"},{word:"apologize",phonetic:"/əˈpɒlədʒaɪz/",partOfSpeech:"v.",meaning:"道歉",level:"B2"},{word:"apparent",phonetic:"/əˈpærənt/",partOfSpeech:"adj.",meaning:"明显的",level:"B2"},{word:"apparently",phonetic:"/əˈpærəntli/",partOfSpeech:"adv.",meaning:"显然",level:"B2"},{word:"appear",phonetic:"/əˈpɪə(r)/",partOfSpeech:"v.",meaning:"出现",level:"B2"},{word:"appearance",phonetic:"/əˈpɪərəns/",partOfSpeech:"n.",meaning:"外貌",level:"B2"},{word:"application",phonetic:"/ˌæplɪˈkeɪʃn/",partOfSpeech:"n.",meaning:"申请",level:"B2"},{word:"apply",phonetic:"/əˈplaɪ/",partOfSpeech:"v.",meaning:"申请",level:"B2"},{word:"appoint",phonetic:"/əˈpɔɪnt/",partOfSpeech:"v.",meaning:"任命",level:"B2"},{word:"appointment",phonetic:"/əˈpɔɪntmənt/",partOfSpeech:"n.",meaning:"约会",level:"B2"},{word:"appreciate",phonetic:"/əˈpriːʃieɪt/",partOfSpeech:"v.",meaning:"感激",level:"B2"},{word:"approach",phonetic:"/əˈprəʊtʃ/",partOfSpeech:"n.",meaning:"接近",level:"B2"},{word:"appropriate",phonetic:"/əˈprəʊpriət/",partOfSpeech:"adj.",meaning:"适当的",level:"B2"},{word:"approve",phonetic:"/əˈpruːv/",partOfSpeech:"v.",meaning:"批准",level:"B2"},{word:"architect",phonetic:"/ˈɑːkɪtekt/",partOfSpeech:"n.",meaning:"建筑师",level:"B2"},{word:"architecture",phonetic:"/ˈɑːkɪtektʃə(r)/",partOfSpeech:"n.",meaning:"建筑",level:"B2"},{word:"area",phonetic:"/ˈeəriə/",partOfSpeech:"n.",meaning:"区域",level:"B2"},{word:"argue",phonetic:"/ˈɑːɡjuː/",partOfSpeech:"v.",meaning:"争论",level:"B2"},{word:"argument",phonetic:"/ˈɑːɡjumənt/",partOfSpeech:"n.",meaning:"论点",level:"B2"},{word:"arise",phonetic:"/əˈraɪz/",partOfSpeech:"v.",meaning:"产生",level:"B2"},{word:"arm",phonetic:"/ɑːm/",partOfSpeech:"n.",meaning:"手臂",level:"B2"},{word:"armed",phonetic:"/ɑːmd/",partOfSpeech:"adj.",meaning:"武装的",level:"B2"},{word:"army",phonetic:"/ˈɑːmi/",partOfSpeech:"n.",meaning:"军队",level:"B2"},{word:"arrange",phonetic:"/əˈreɪndʒ/",partOfSpeech:"v.",meaning:"安排",level:"B2"},{word:"arrangement",phonetic:"/əˈreɪndʒmənt/",partOfSpeech:"n.",meaning:"安排",level:"B2"},{word:"arrest",phonetic:"/əˈrest/",partOfSpeech:"v.",meaning:"逮捕",level:"B2"},{word:"arrival",phonetic:"/əˈraɪvl/",partOfSpeech:"n.",meaning:"到达",level:"B2"},{word:"arrive",phonetic:"/əˈraɪv/",partOfSpeech:"v.",meaning:"到达",level:"B2"},{word:"art",phonetic:"/ɑːt/",partOfSpeech:"n.",meaning:"艺术",level:"B2"},{word:"article",phonetic:"/ˈɑːtɪkl/",partOfSpeech:"n.",meaning:"文章",level:"B2"},{word:"artificial",phonetic:"/ˌɑːtɪˈfɪʃl/",partOfSpeech:"adj.",meaning:"人造的",level:"B2"},{word:"artist",phonetic:"/ˈɑːtɪst/",partOfSpeech:"n.",meaning:"艺术家",level:"B2"},{word:"as",phonetic:"/æz/",partOfSpeech:"conj.",meaning:"如同",level:"B2"},{word:"ashamed",phonetic:"/əˈʃeɪmd/",partOfSpeech:"adj.",meaning:"羞愧的",level:"B2"},{word:"aside",phonetic:"/əˈsaɪd/",partOfSpeech:"adv.",meaning:"在旁边",level:"B2"},{word:"asleep",phonetic:"/əˈsliːp/",partOfSpeech:"adj.",meaning:"睡着的",level:"B2"},{word:"aspect",phonetic:"/ˈæspekt/",partOfSpeech:"n.",meaning:"方面",level:"B2"},{word:"assess",phonetic:"/əˈses/",partOfSpeech:"v.",meaning:"评估",level:"B2"},{word:"assessment",phonetic:"/əˈsesmənt/",partOfSpeech:"n.",meaning:"评估",level:"B2"},{word:"assignment",phonetic:"/əˈsaɪnmənt/",partOfSpeech:"n.",meaning:"任务",level:"B2"},{word:"assist",phonetic:"/əˈsɪst/",partOfSpeech:"v.",meaning:"协助",level:"B2"},{word:"assistant",phonetic:"/əˈsɪstənt/",partOfSpeech:"n.",meaning:"助手",level:"B2"},{word:"associate",phonetic:"/əˈsəʊʃieɪt/",partOfSpeech:"v.",meaning:"联系",level:"B2"},{word:"associated",phonetic:"/əˈsəʊʃieɪtɪd/",partOfSpeech:"adj.",meaning:"相关的",level:"B2"},{word:"association",phonetic:"/əˌsəʊsiˈeɪʃn/",partOfSpeech:"n.",meaning:"协会",level:"B2"},{word:"assume",phonetic:"/əˈsjuːm/",partOfSpeech:"v.",meaning:"假设",level:"B2"},{word:"assumption",phonetic:"/əˈsʌmpʃn/",partOfSpeech:"n.",meaning:"假设",level:"B2"},{word:"assure",phonetic:"/əˈʃʊə(r)/",partOfSpeech:"v.",meaning:"保证",level:"B2"},{word:"atmosphere",phonetic:"/ˈætməsfɪə(r)/",partOfSpeech:"n.",meaning:"大气",level:"B2"},{word:"attach",phonetic:"/əˈtætʃ/",partOfSpeech:"v.",meaning:"附加",level:"B2"},{word:"attack",phonetic:"/əˈtæk/",partOfSpeech:"v.",meaning:"攻击",level:"B2"},{word:"attempt",phonetic:"/əˈtempt/",partOfSpeech:"n.",meaning:"尝试",level:"B2"},{word:"attend",phonetic:"/əˈtend/",partOfSpeech:"v.",meaning:"参加",level:"B2"},{word:"attention",phonetic:"/əˈtenʃn/",partOfSpeech:"n.",meaning:"注意",level:"B2"},{word:"attitude",phonetic:"/ˈætɪtjuːd/",partOfSpeech:"n.",meaning:"态度",level:"B2"},{word:"attract",phonetic:"/əˈtrækt/",partOfSpeech:"v.",meaning:"吸引",level:"B2"},{word:"attraction",phonetic:"/əˈtrækʃn/",partOfSpeech:"n.",meaning:"吸引力",level:"B2"},{word:"attractive",phonetic:"/əˈtræktɪv/",partOfSpeech:"adj.",meaning:"有吸引力的",level:"B2"},{word:"audience",phonetic:"/ˈɔːdiəns/",partOfSpeech:"n.",meaning:"观众",level:"B2"},{word:"author",phonetic:"/ˈɔːθə(r)/",partOfSpeech:"n.",meaning:"作者",level:"B2"},{word:"authority",phonetic:"/ɔːˈθɒrəti/",partOfSpeech:"n.",meaning:"权威",level:"B2"},{word:"automatic",phonetic:"/ˌɔːtəˈmætɪk/",partOfSpeech:"adj.",meaning:"自动的",level:"B2"},{word:"automatically",phonetic:"/ˌɔːtəˈmætɪkli/",partOfSpeech:"adv.",meaning:"自动地",level:"B2"},{word:"autumn",phonetic:"/ˈɔːtəm/",partOfSpeech:"n.",meaning:"秋天",level:"B2"},{word:"available",phonetic:"/əˈveɪləbl/",partOfSpeech:"adj.",meaning:"可用的",level:"B2"},{word:"average",phonetic:"/ˈævərɪdʒ/",partOfSpeech:"adj.",meaning:"平均的",level:"B2"},{word:"avoid",phonetic:"/əˈvɔɪd/",partOfSpeech:"v.",meaning:"避免",level:"B2"},{word:"award",phonetic:"/əˈwɔːd/",partOfSpeech:"n.",meaning:"奖励",level:"B2"},{word:"aware",phonetic:"/əˈweə(r)/",partOfSpeech:"adj.",meaning:"意识到的",level:"B2"},{word:"away",phonetic:"/əˈweɪ/",partOfSpeech:"adv.",meaning:"离开",level:"B2"},{word:"awful",phonetic:"/ˈɔːfl/",partOfSpeech:"adj.",meaning:"糟糕的",level:"B2"},{word:"baby",phonetic:"/ˈbeɪbi/",partOfSpeech:"n.",meaning:"婴儿",level:"B2"},{word:"back",phonetic:"/bæk/",partOfSpeech:"adv.",meaning:"背部",level:"B2"},{word:"background",phonetic:"/ˈbækɡraʊnd/",partOfSpeech:"n.",meaning:"背景",level:"B2"},{word:"backwards",phonetic:"/ˈbækwədz/",partOfSpeech:"adv.",meaning:"向后",level:"B2"},{word:"bacteria",phonetic:"/bækˈtɪəriə/",partOfSpeech:"n.",meaning:"细菌",level:"B2"},{word:"bad",phonetic:"/bæd/",partOfSpeech:"adj.",meaning:"坏的",level:"B2"},{word:"badly",phonetic:"/ˈbædli/",partOfSpeech:"adv.",meaning:"糟糕地",level:"B2"},{word:"bag",phonetic:"/bæɡ/",partOfSpeech:"n.",meaning:"包",level:"B2"},{word:"bake",phonetic:"/beɪk/",partOfSpeech:"v.",meaning:"烘烤",level:"B2"},{word:"balance",phonetic:"/ˈbæləns/",partOfSpeech:"n.",meaning:"平衡",level:"B2"},{word:"ball",phonetic:"/bɔːl/",partOfSpeech:"n.",meaning:"球",level:"B2"},{word:"ban",phonetic:"/bæn/",partOfSpeech:"v.",meaning:"禁止",level:"B2"},{word:"banana",phonetic:"/bəˈnɑːnə/",partOfSpeech:"n.",meaning:"香蕉",level:"B2"},{word:"band",phonetic:"/bænd/",partOfSpeech:"n.",meaning:"乐队",level:"B2"},{word:"bank",phonetic:"/bæŋk/",partOfSpeech:"n.",meaning:"银行",level:"B2"},{word:"bar",phonetic:"/bɑː(r)/",partOfSpeech:"n.",meaning:"酒吧",level:"B2"},{word:"barrier",phonetic:"/ˈbæriə(r)/",partOfSpeech:"n.",meaning:"障碍",level:"B2"},{word:"base",phonetic:"/beɪs/",partOfSpeech:"n.",meaning:"基础",level:"B2"},{word:"baseball",phonetic:"/ˈbeɪsbɔːl/",partOfSpeech:"n.",meaning:"棒球",level:"B2"},{word:"basic",phonetic:"/ˈbeɪsɪk/",partOfSpeech:"adj.",meaning:"基本的",level:"B2"},{word:"basically",phonetic:"/ˈbeɪsɪkli/",partOfSpeech:"adv.",meaning:"基本上",level:"B2"},{word:"basis",phonetic:"/ˈbeɪsɪs/",partOfSpeech:"n.",meaning:"基础",level:"B2"},{word:"basket",phonetic:"/ˈbɑːskɪt/",partOfSpeech:"n.",meaning:"篮子",level:"B2"},{word:"basketball",phonetic:"/ˈbɑːskɪtbɔːl/",partOfSpeech:"n.",meaning:"篮球",level:"B2"}
+];
+
+const App = {
+  REVIEW_INTERVALS: [1, 2, 4, 7, 15],
+  dictLevel: 'all',
+  dictSelected: new Set(),
+
+  getLocalDateString(date = new Date()) {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().split('T')[0];
+  },
+
+  getSelectedPlanDate() {
+    const input = document.getElementById('future-start-date');
+    return input && input.value ? input.value : this.getLocalDateString();
+  },
+
+  resetLearningProgress() {
+    this.vocabulary.forEach(word => {
+      word.status = 'new';
+      delete word.learnedDate;
+      delete word.reviewCount;
+    });
+    this.progress = {
+      dailyNewCount: this.progress && this.progress.dailyNewCount ? this.progress.dailyNewCount : 5,
+      nextWordIndex: 0
+    };
+    this.schedule = {};
+    this.currentPlan = null;
+  },
+
+  persistCurrentLibrary() {
+    const lib = this.libraries.find(l => l.id === this.currentLibraryId);
+    if (lib) {
+      lib.vocabulary = this.vocabulary;
+      lib.progress = this.progress;
+      lib.schedule = this.schedule;
+      lib.lastUsed = this.getLocalDateString();
+    }
+    localStorage.removeItem('spelling_vocab');
+    localStorage.removeItem('spelling_progress');
+    localStorage.removeItem('spelling_schedule');
+    localStorage.setItem('spelling_libraries', JSON.stringify(this.libraries));
+    localStorage.setItem('spelling_current_library', this.currentLibraryId);
+  },
+
+  init() {
+    this.loadData();
+    const today = this.getLocalDateString();
+    document.getElementById('future-start-date').value = today;
+    document.getElementById('future-end-date').value = today;
+    this.renderAll();
+    this.renderLibraryList();
+  },
+
+  loadData() {
+    const saved = localStorage.getItem('spelling_libraries');
+    const currentId = localStorage.getItem('spelling_current_library');
+    
+    if (saved) {
+      this.libraries = JSON.parse(saved);
+    } else {
+      // 检查是否有旧版本数据需要迁移
+      const oldVocab = localStorage.getItem('spelling_vocab');
+      const oldProgress = localStorage.getItem('spelling_progress');
+      const oldSchedule = localStorage.getItem('spelling_schedule');
+      
+      if (oldVocab || oldProgress || oldSchedule) {
+        // 从旧版本迁移数据
+        this.libraries = [{
+          id: 'lib_' + Date.now(),
+          name: '默认词库',
+          vocabulary: JSON.parse(oldVocab || '[]'),
+          progress: JSON.parse(oldProgress || '{"dailyNewCount":5,"nextWordIndex":0}'),
+          schedule: JSON.parse(oldSchedule || '{}'),
+          createdAt: this.getLocalDateString(),
+          lastUsed: this.getLocalDateString()
+        }];
+        this.currentLibraryId = this.libraries[0].id;
+        localStorage.removeItem('spelling_vocab');
+        localStorage.removeItem('spelling_progress');
+        localStorage.removeItem('spelling_schedule');
+        this.saveData();
+      } else {
+        // 完全重置后的全新状态，创建空词库
+        this.libraries = [{
+          id: 'lib_' + Date.now(),
+          name: '默认词库',
+          vocabulary: [],
+          progress: { dailyNewCount: 5, nextWordIndex: 0 },
+          schedule: {},
+          createdAt: this.getLocalDateString(),
+          lastUsed: this.getLocalDateString()
+        }];
+        this.currentLibraryId = this.libraries[0].id;
+        this.saveData();
+      }
+    }
+    
+    if (!currentId || !this.libraries.find(l => l.id === currentId)) {
+      this.currentLibraryId = this.libraries[0] ? this.libraries[0].id : null;
+    } else {
+      this.currentLibraryId = currentId;
+    }
+    
+    this.syncCurrentLibrary();
+  },
+
+  saveData() {
+    this.persistCurrentLibrary();
+  },
+
+  syncCurrentLibrary() {
+    const lib = this.libraries.find(l => l.id === this.currentLibraryId);
+    if (lib) {
+      this.vocabulary = lib.vocabulary || [];
+      this.progress = lib.progress || { dailyNewCount: 5, nextWordIndex: 0 };
+      this.schedule = lib.schedule || {};
+    } else if (this.libraries.length > 0) {
+      this.currentLibraryId = this.libraries[0].id;
+      this.vocabulary = this.libraries[0].vocabulary || [];
+      this.progress = this.libraries[0].progress || { dailyNewCount: 5, nextWordIndex: 0 };
+      this.schedule = this.libraries[0].schedule || {};
+    } else {
+      this.vocabulary = [];
+      this.progress = { dailyNewCount: 5, nextWordIndex: 0 };
+      this.schedule = {};
+    }
+  },
+
+  showImportDialog(importedVocab, filename, count) {
+    const name = prompt('📝 请为这个导入的词库命名：', filename.replace(/\.[^.]+$/, ''));
+    if (!name) return;
+    
+    const currentLib = this.libraries.find(l => l.id === this.currentLibraryId);
+    const currentName = currentLib ? currentLib.name : '默认';
+    
+    const choice = confirm('「' + name + '」包含 ' + count + ' 个单词。\n\n点击「确定」→ 创建为新词库（开始全新计划）\n点击「取消」→ 追加到当前词库「' + currentName + '」');
+    
+    if (choice) {
+      const id = this.createLibrary(name, importedVocab);
+      this.switchLibrary(id);
+      alert('✅ 已创建新词库「' + name + '」，共 ' + count + ' 个单词！');
+    } else {
+      this.vocabulary.push(...importedVocab);
+      this.saveData();
+      this.renderVocabPage();
+      this.renderLibraryList();
+      alert('✅ 已追加 ' + count + ' 个单词到当前词库「' + currentName + '」！');
+    }
+  },
+
+  createLibrary(name, vocabulary) {
+    const id = 'lib_' + Date.now();
+    this.libraries.push({
+      id: id,
+      name: name,
+      vocabulary: vocabulary || [],
+      progress: { dailyNewCount: 5, nextWordIndex: 0 },
+      schedule: {},
+      createdAt: this.getLocalDateString(),
+      lastUsed: this.getLocalDateString()
+    });
+    return id;
+  },
+
+  switchLibrary(id) {
+    const lib = this.libraries.find(l => l.id === id);
+    if (!lib) return;
+    
+    const currentLib = this.libraries.find(l => l.id === this.currentLibraryId);
+    if (currentLib && currentLib.schedule && Object.keys(currentLib.schedule).length > 0) {
+      const keepPlan = confirm('当前词库「' + currentLib.name + '」还有未完成的计划。\n\n切换后原词库的计划会保留，随时可以切回来继续。\n\n是否继续切换到「' + lib.name + '」？');
+      if (!keepPlan) return;
+    }
+    
+    this.saveData();
+    this.currentLibraryId = id;
+    this.syncCurrentLibrary();
+    this.saveData();
+    this.renderAll();
+    this.renderLibraryList();
+    this.showToast('已切换到词库：' + lib.name);
+  },
+
+  deleteLibrary(id) {
+    const lib = this.libraries.find(l => l.id === id);
+    if (!lib) return;
+    if (this.libraries.length <= 1) {
+      alert('至少保留一个词库');
+      return;
+    }
+    if (!confirm('确定删除词库「' + lib.name + '」？\n该词库的所有单词和计划将被删除。')) return;
+    
+    this.libraries = this.libraries.filter(l => l.id !== id);
+    if (this.currentLibraryId === id) {
+      this.currentLibraryId = this.libraries[0].id;
+      this.syncCurrentLibrary();
+    }
+    this.saveData();
+    this.renderAll();
+    this.renderLibraryList();
+    this.showToast('已删除词库：' + lib.name);
+  },
+
+  deleteAllPlans() {
+    if (!confirm('确定删除当前词库的所有计划？\n这会保留单词，但会把所有单词恢复为“新词”，下次可从你选择的日期重新开始。')) return;
+    this.resetLearningProgress();
+    this.saveData();
+    this.renderAll();
+    this.renderLibraryList();
+    this.showToast('已清空计划，并已重置单词学习状态');
+  },
+
+  forceClearPlans() {
+    if (!confirm('这会强制清空所有词库里的旧计划缓存，并把当前词库的单词恢复为“新词”。是否继续？')) return;
+    for (const lib of this.libraries) {
+      lib.schedule = {};
+      lib.progress = { dailyNewCount: lib.progress && lib.progress.dailyNewCount ? lib.progress.dailyNewCount : 5, nextWordIndex: 0 };
+      lib.vocabulary = (lib.vocabulary || []).map(word => {
+        word.status = 'new';
+        delete word.learnedDate;
+        delete word.reviewCount;
+        return word;
+      });
+    }
+    localStorage.removeItem('spelling_vocab');
+    localStorage.removeItem('spelling_progress');
+    localStorage.removeItem('spelling_schedule');
+    this.syncCurrentLibrary();
+    this.persistCurrentLibrary();
+    this.renderAll();
+    this.renderLibraryList();
+    alert('旧计划缓存已强制清空。现在请回到“计划生成”，重新生成日期范围计划。');
+  },
+
+  fullReset() {
+    const libCount = this.libraries ? this.libraries.length : 0;
+    const wordCount = this.libraries ? this.libraries.reduce((s, l) => s + (l.vocabulary ? l.vocabulary.length : 0), 0) : 0;
+    if (!confirm('⚠️ 警告：此操作将删除浏览器中保存的所有数据！\n\n包括：\n• 所有词库（' + libCount + ' 个）\n• 所有单词（' + wordCount + ' 个）\n• 所有计划\n\n此操作不可恢复，请确认。')) return;
+    if (!confirm('再次确认：确定要完全清除所有数据？')) return;
+    
+    // 彻底清空浏览器本地存储
+    localStorage.clear();
+    
+    alert('✅ 所有数据已清除，页面将重新加载。');
+    location.reload();
+  },
+
+  renderLibraryList() {
+    const container = document.getElementById('library-list');
+    if (!container) return;
+    
+    let html = '';
+    for (const lib of this.libraries) {
+      const isCurrent = lib.id === this.currentLibraryId;
+      const total = lib.vocabulary.length;
+      const newCount = lib.vocabulary.filter(v => v.status === 'new').length;
+      const learningCount = lib.vocabulary.filter(v => v.status === 'learning').length;
+      const learnedCount = lib.vocabulary.filter(v => v.status === 'learned').length;
+      const planCount = Object.keys(lib.schedule || {}).length;
+      const finished = (newCount === 0 && total > 0) ? '<span class="badge badge-learned" style="margin-left:6px;">已完成</span>' : '';
+      
+      html += '<div class="library-card ' + (isCurrent ? 'current' : '') + '">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+          '<div><strong>' + lib.name + '</strong>' + finished + ' ' + (isCurrent ? '<span class="badge badge-learning" style="margin-left:6px;">当前</span>' : '') + '</div>' +
+          '<div style="font-size:12px; color:#666;">' + lib.createdAt + ' 创建</div>' +
+        '</div>' +
+        '<div style="margin-top:8px; font-size:13px; color:#555;">' +
+          '单词：' + total + '（新' + newCount + ' / 学' + learningCount + ' / 已' + learnedCount + '） | 计划：' + planCount + ' 天' +
+        '</div>' +
+        '<div class="actions" style="margin-top:10px;">' +
+          (isCurrent ? '<span style="color:#27ae60; font-size:13px;">✓ 正在使用</span>' : '<button class="secondary" onclick="App.switchLibrary(\'' + lib.id + '\')">切换</button>') +
+          (this.libraries.length > 1 ? ' <button class="danger" style="font-size:12px; padding:4px 10px;" onclick="App.deleteLibrary(\'' + lib.id + '\')">删除</button>' : '') +
+        '</div>' +
+      '</div>';
+    }
+    container.innerHTML = html;
+  },
+
+  showPage(pageId) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + pageId).classList.add('active');
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    const idx = ['vocab','dict','plan','schedule'].indexOf(pageId);
+    if (idx >= 0) document.querySelectorAll('nav button')[idx].classList.add('active');
+    if (pageId === 'dict') this.renderDict();
+    if (pageId === 'vocab') this.renderLibraryList();
+    this.renderAll();
+  },
+
+  renderAll() {
+    this.renderVocabPage();
+    this.renderSchedulePage();
+  },
+
+  speak(text) {
+    if (!window.speechSynthesis) {
+      this.showToast('您的浏览器不支持语音朗读');
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  },
+
+  showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  },
+
+  renderVocabPage() {
+    const total = this.vocabulary.length;
+    const newCount = this.vocabulary.filter(v => v.status === 'new').length;
+    const learningCount = this.vocabulary.filter(v => v.status === 'learning').length;
+    const learnedCount = this.vocabulary.filter(v => v.status === 'learned').length;
+
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-new').textContent = newCount;
+    document.getElementById('stat-learning').textContent = learningCount;
+    document.getElementById('stat-learned').textContent = learnedCount;
+
+    const listDiv = document.getElementById('vocab-list');
+    if (total === 0) {
+      listDiv.innerHTML = '<div class="empty-msg">词库为空，请导入、手动添加或从内置词典选择</div>';
+      return;
+    }
+
+    let html = '<table><thead><tr><th>单词</th><th>音标</th><th>词性</th><th>释义</th><th>例句</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+    const badgeMap = { new: 'badge-new', learning: 'badge-learning', learned: 'badge-learned' };
+    const statusMap = { new: '新单词', learning: '学习中', learned: '已掌握' };
+
+    for (const v of this.vocabulary) {
+      html += '<tr>' +
+        '<td><strong>' + v.word + '</strong> <button class="speak-btn" onclick="App.speak(\'' + v.word.replace(/'/g, "\\'") + '\')">🔊</button></td>' +
+        '<td><code style="font-size:13px;background:#f0f0f0;padding:2px 6px;border-radius:4px;">' + (v.phonetic || '-') + '</code></td>' +
+        '<td><span style="font-size:13px;color:#888;">' + (v.partOfSpeech || '-') + '</span></td>' +
+        '<td>' + (v.meaning || '') + '</td>' +
+        '<td>' + (v.example || '') + (v.example ? ' <button class="speak-btn" onclick="App.speak(\'' + v.example.replace(/'/g, "\\'") + '\')">🔊</button>' : '') + '</td>' +
+        '<td><span class="badge ' + (badgeMap[v.status] || '') + '">' + (statusMap[v.status] || v.status) + '</span></td>' +
+        '<td><button class="danger" style="padding:4px 8px;font-size:12px;" onclick="App.deleteWord(\'' + v.word + '\')">删除</button></td>' +
+      '</tr>';
+    }
+    html += '</tbody></table>';
+    listDiv.innerHTML = html;
+  },
+
+  async handleFileImport(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, {type: 'array'});
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+
+      if (rows.length < 2) {
+        alert('文件内容为空或格式不正确');
+        return;
+      }
+
+      const headers = rows[0].map(h => String(h).toLowerCase().trim());
+      let wordIdx = headers.indexOf('word');
+      let phoneticIdx = headers.indexOf('phonetic');
+      let partOfSpeechIdx = headers.indexOf('partofspeech');
+      if (partOfSpeechIdx < 0) partOfSpeechIdx = headers.indexOf('pos');
+      if (partOfSpeechIdx < 0) partOfSpeechIdx = headers.indexOf('词性');
+      let meaningIdx = headers.indexOf('meaning');
+      let exampleIdx = headers.indexOf('example');
+      let statusIdx = headers.indexOf('status');
+      let learnedDateIdx = headers.indexOf('learneddate');
+
+      const startRow = (wordIdx >= 0) ? 1 : 0;
+      if (wordIdx < 0) wordIdx = 0;
+      if (phoneticIdx < 0) phoneticIdx = 1;
+      if (partOfSpeechIdx < 0) partOfSpeechIdx = 2;
+      if (meaningIdx < 0) meaningIdx = 3;
+      if (exampleIdx < 0) exampleIdx = 4;
+
+      let added = 0;
+      const existing = new Set(this.vocabulary.map(v => v.word));
+      const importedVocab = [];
+
+      for (let i = startRow; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || !row[wordIdx]) continue;
+        const word = String(row[wordIdx]).trim();
+        if (!word || existing.has(word)) continue;
+        const phonetic = row[phoneticIdx] !== undefined ? String(row[phoneticIdx]).trim() : '';
+        const partOfSpeech = row[partOfSpeechIdx] !== undefined ? String(row[partOfSpeechIdx]).trim() : '';
+        const meaning = row[meaningIdx] !== undefined ? String(row[meaningIdx]).trim() : '';
+        const example = row[exampleIdx] !== undefined ? String(row[exampleIdx]).trim() : '';
+        importedVocab.push({word, phonetic, partOfSpeech, meaning, example, status: 'new'});
+        existing.add(word);
+        added++;
+      }
+
+      if (added > 0) {
+        this.showImportDialog(importedVocab, file.name, added);
+      } else {
+        alert('没有导入任何新单词（可能重复或文件为空）');
+      }
+    } catch (e) {
+      alert('❌ 导入失败：' + e.message);
+    }
+    event.target.value = '';
+  },
+
+  normalizeWordText(value) {
+    return String(value || '').trim();
+  },
+
+  findVocabWord(wordText) {
+    const target = this.normalizeWordText(wordText).toLowerCase();
+    return this.vocabulary.find(v => this.normalizeWordText(v.word).toLowerCase() === target);
+  },
+
+  upsertVocabWord(wordData) {
+    const word = this.normalizeWordText(wordData.word);
+    if (!word) return null;
+    let existing = this.findVocabWord(word);
+    if (!existing) {
+      existing = {
+        word,
+        phonetic: wordData.phonetic || '',
+        partOfSpeech: wordData.partOfSpeech || '',
+        meaning: wordData.meaning || '',
+        example: wordData.example || '',
+        status: wordData.status || 'new'
+      };
+      this.vocabulary.push(existing);
+    } else {
+      if (wordData.phonetic && !existing.phonetic) existing.phonetic = wordData.phonetic;
+      if (wordData.partOfSpeech && !existing.partOfSpeech) existing.partOfSpeech = wordData.partOfSpeech;
+      if (wordData.meaning && !existing.meaning) existing.meaning = wordData.meaning;
+      if (wordData.example && !existing.example) existing.example = wordData.example;
+    }
+    return existing;
+  },
+
+  extractPlanDate(sheetName, rows) {
+    const candidates = [sheetName, rows && rows[0] && rows[0][0]];
+    for (const value of candidates) {
+      const text = String(value || '');
+      const match = text.match(/(20\d{2})[-\/年\.](\d{1,2})[-\/月\.](\d{1,2})/);
+      if (match) {
+        const y = match[1];
+        const m = String(Number(match[2])).padStart(2, '0');
+        const d = String(Number(match[3])).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+      }
+    }
+    return '';
+  },
+
+  parsePlanSheetRows(rows) {
+    const newWords = [];
+    const reviewWords = [];
+    let mode = '';
+    for (const row of rows) {
+      const first = String(row && row[0] !== undefined ? row[0] : '').trim();
+      const second = String(row && row[1] !== undefined ? row[1] : '').trim();
+      if (!first && !second) continue;
+      if (first.includes('新单词学习')) { mode = 'new'; continue; }
+      if (first.includes('复习单词答案')) { mode = 'answer'; continue; }
+      if (first.includes('复习单词（') || first.includes('复习单词默写')) { mode = 'review'; continue; }
+      if (first === '序号') continue;
+      if (!/^\d+$/.test(first)) continue;
+
+      if (mode === 'new') {
+        const word = this.normalizeWordText(row[1]);
+        if (word) {
+          newWords.push({
+            word,
+            phonetic: this.normalizeWordText(row[2]),
+            partOfSpeech: this.normalizeWordText(row[3]),
+            meaning: this.normalizeWordText(row[4]),
+            example: ''
+          });
+        }
+      } else if (mode === 'answer') {
+        const word = this.normalizeWordText(row[1]);
+        if (word) {
+          reviewWords.push({
+            word,
+            phonetic: this.normalizeWordText(row[2]),
+            partOfSpeech: this.normalizeWordText(row[3]),
+            meaning: this.normalizeWordText(row[4]),
+            example: ''
+          });
+        }
+      }
+    }
+    return {newWords, reviewWords};
+  },
+
+  async handlePlanImport(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, {type: 'array'});
+      const parsedByDate = {};
+
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(sheet, {header: 1});
+        const date = this.extractPlanDate(sheetName, rows);
+        if (!date) continue;
+        const parsed = this.parsePlanSheetRows(rows);
+        if (parsed.newWords.length === 0 && parsed.reviewWords.length === 0) continue;
+        parsedByDate[date] = parsed;
+      }
+
+      const dates = Object.keys(parsedByDate).sort();
+      if (dates.length === 0) {
+        alert('没有识别到本程序导出的计划 Excel。请导入“单词计划/计划汇总”的 Excel 文件。');
+        return;
+      }
+
+      const overlaps = dates.filter(date => this.schedule[date]);
+      if (overlaps.length > 0) {
+        if (!confirm('导入的计划中有 ' + overlaps.length + ' 天和当前计划日期重叠。是否用导入文件覆盖这些日期？')) {
+          return;
+        }
+      }
+
+      let learnedCount = 0;
+      let reviewCount = 0;
+      for (const date of dates) {
+        const parsed = parsedByDate[date];
+        const newWordTexts = [];
+        const reviewWordTexts = [];
+
+        for (const wordData of parsed.newWords) {
+          const vocabWord = this.upsertVocabWord(wordData);
+          if (vocabWord) {
+            vocabWord.status = 'learning';
+            vocabWord.learnedDate = date;
+            newWordTexts.push(vocabWord.word);
+            learnedCount++;
+          }
+        }
+        for (const wordData of parsed.reviewWords) {
+          const vocabWord = this.upsertVocabWord(wordData);
+          if (vocabWord) {
+            reviewWordTexts.push(vocabWord.word);
+            reviewCount++;
+          }
+        }
+        this.schedule[date] = {
+          newWords: newWordTexts,
+          reviewWords: Array.from(new Set(reviewWordTexts))
+        };
+      }
+
+      for (const date of dates) {
+        const computedReviewWords = this.getReviewWordsForDate(date).map(word => word.word);
+        this.schedule[date].reviewWords = Array.from(new Set([...(this.schedule[date].reviewWords || []), ...computedReviewWords]));
+      }
+
+      this.progress.nextWordIndex = this.vocabulary.filter(v => v.status !== 'new').length;
+      this.persistCurrentLibrary();
+      this.renderAll();
+      this.renderLibraryList();
+      alert('✅ 已导入旧计划：' + dates[0] + ' 至 ' + dates[dates.length - 1] + '，共 ' + dates.length + ' 天。已还原新学单词 ' + learnedCount + ' 个，可继续生成后续计划。');
+    } catch (e) {
+      alert('❌ 导入旧计划失败：' + e.message);
+    }
+    event.target.value = '';
+  },
+  exportVocab() {
+    if (!this.vocabulary.length) {
+      alert('当前词库为空，无法导出。');
+      return;
+    }
+    const rows = [['word', 'phonetic', 'partOfSpeech', 'meaning', 'example', 'status', 'learnedDate']];
+    this.vocabulary.forEach(word => {
+      rows.push([
+        word.word || '',
+        word.phonetic || '',
+        word.partOfSpeech || '',
+        word.meaning || '',
+        word.example || '',
+        word.status || 'new',
+        word.learnedDate || ''
+      ]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{wch:20},{wch:18},{wch:12},{wch:24},{wch:36},{wch:12},{wch:14}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '词库');
+    const lib = this.libraries.find(l => l.id === this.currentLibraryId);
+    const name = lib && lib.name ? lib.name.replace(/[\\/:*?"<>|]/g, '_') : '当前词库';
+    XLSX.writeFile(wb, name + '_词库导出.xlsx');
+  },
+  addWord() {
+    const word = document.getElementById('manual-word').value.trim();
+    const phonetic = document.getElementById('manual-phonetic').value.trim();
+    const partOfSpeech = document.getElementById('manual-partOfSpeech').value.trim();
+    const meaning = document.getElementById('manual-meaning').value.trim();
+    const example = document.getElementById('manual-example').value.trim();
+    if (!word) { alert('请输入单词'); return; }
+    if (this.vocabulary.find(v => v.word === word)) { alert('该单词已存在！'); return; }
+    this.vocabulary.push({word, phonetic, partOfSpeech, meaning, example, status: 'new'});
+    this.saveData();
+    document.getElementById('manual-word').value = '';
+    document.getElementById('manual-phonetic').value = '';
+    document.getElementById('manual-partOfSpeech').value = '';
+    document.getElementById('manual-meaning').value = '';
+    document.getElementById('manual-example').value = '';
+    this.renderVocabPage();
+    this.renderLibraryList();
+    alert('✅ 添加成功！');
+  },
+
+  deleteWord(word) {
+    if (!confirm('确定删除单词 ' + word + ' ？')) return;
+    this.vocabulary = this.vocabulary.filter(v => v.word !== word);
+    this.saveData();
+    this.renderVocabPage();
+    this.renderLibraryList();
+  },
+
+  loadSample() {
+    const sample = [
+      {word:'apple', phonetic:'/ˈæpl/', partOfSpeech:'n.', meaning:'苹果', example:'I ate a red apple.', status:'new'},
+      {word:'banana', phonetic:'/bəˈnɑːnə/', partOfSpeech:'n.', meaning:'香蕉', example:'Monkeys love bananas.', status:'new'},
+      {word:'cat', phonetic:'/kæt/', partOfSpeech:'n.', meaning:'猫', example:'The cat is sleeping.', status:'new'},
+      {word:'dog', phonetic:'/dɒɡ/', partOfSpeech:'n.', meaning:'狗', example:'The dog is running.', status:'new'},
+      {word:'elephant', phonetic:'/ˈelɪfənt/', partOfSpeech:'n.', meaning:'大象', example:'The elephant is very big.', status:'new'},
+      {word:'fish', phonetic:'/fɪʃ/', partOfSpeech:'n.', meaning:'鱼', example:'Goldfish swim in the tank.', status:'new'},
+      {word:'girl', phonetic:'/ɡɜːl/', partOfSpeech:'n.', meaning:'女孩', example:'The girl is reading a book.', status:'new'},
+      {word:'house', phonetic:'/haʊs/', partOfSpeech:'n.', meaning:'房子', example:'This is my house.', status:'new'},
+      {word:'ice', phonetic:'/aɪs/', partOfSpeech:'n.', meaning:'冰', example:'The ice is cold.', status:'new'},
+      {word:'juice', phonetic:'/dʒuːs/', partOfSpeech:'n.', meaning:'果汁', example:'Can I have some apple juice?', status:'new'},
+      {word:'king', phonetic:'/kɪŋ/', partOfSpeech:'n.', meaning:'国王', example:'The king lives in a castle.', status:'new'},
+      {word:'lemon', phonetic:'/ˈlemən/', partOfSpeech:'n.', meaning:'柠檬', example:'This lemon is very sour.', status:'new'},
+      {word:'monkey', phonetic:'/ˈmʌŋki/', partOfSpeech:'n.', meaning:'猴子', example:'The monkey is climbing a tree.', status:'new'},
+      {word:'nose', phonetic:'/nəʊz/', partOfSpeech:'n.', meaning:'鼻子', example:'My nose is small.', status:'new'},
+      {word:'orange', phonetic:'/ˈɒrɪndʒ/', partOfSpeech:'n.', meaning:'橙子', example:'Oranges are rich in vitamin C.', status:'new'},
+      {word:'pen', phonetic:'/pen/', partOfSpeech:'n.', meaning:'钢笔', example:'I write with a pen.', status:'new'},
+      {word:'queen', phonetic:'/kwiːn/', partOfSpeech:'n.', meaning:'女王', example:'The queen is beautiful.', status:'new'},
+      {word:'rabbit', phonetic:'/ˈræbɪt/', partOfSpeech:'n.', meaning:'兔子', example:'The rabbit has long ears.', status:'new'},
+      {word:'sun', phonetic:'/sʌn/', partOfSpeech:'n.', meaning:'太阳', example:'The sun is shining today.', status:'new'},
+      {word:'tree', phonetic:'/triː/', partOfSpeech:'n.', meaning:'树', example:'The bird is in the tree.', status:'new'},
+    ];
+    const existing = new Set(this.vocabulary.map(v => v.word));
+    let added = 0;
+    for (const s of sample) {
+      if (!existing.has(s.word)) {
+        this.vocabulary.push({...s});
+        existing.add(s.word);
+        added++;
+      }
+    }
+    this.saveData();
+    this.renderVocabPage();
+    this.renderLibraryList();
+    alert('✅ 已添加 ' + added + ' 个示例单词！');
+  },
+
+  clearVocab() {
+    if (!confirm('确定清空所有单词？此操作不可恢复！')) return;
+    this.vocabulary = [];
+    this.progress = {dailyNewCount:5, nextWordIndex:0};
+    this.schedule = {};
+    this.saveData();
+    this.renderVocabPage();
+    this.renderLibraryList();
+    alert('词库已清空');
+  },
+
+  setDictLevel(level) {
+    this.dictLevel = level;
+    document.querySelectorAll('.level-filter button').forEach(b => b.classList.remove('active'));
+    const btns = document.querySelectorAll('.level-filter button');
+    const idx = ['all','A1','A2','B1','B2'].indexOf(level);
+    if (idx >= 0) btns[idx].classList.add('active');
+    this.renderDict();
+  },
+
+  renderDict() {
+    const search = document.getElementById('dict-search').value.trim().toLowerCase();
+    const list = document.getElementById('dict-list');
+    const existing = new Set(this.vocabulary.map(v => v.word.toLowerCase()));
+
+    let filtered = BUILT_IN_DICT;
+    if (this.dictLevel !== 'all') {
+      filtered = filtered.filter(d => d.level === this.dictLevel);
+    }
+    if (search) {
+      filtered = filtered.filter(d => d.word.toLowerCase().includes(search) || d.meaning.includes(search));
+    }
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty-msg">没有符合条件的单词</div>';
+      return;
+    }
+
+    let html = '';
+    for (const d of filtered) {
+      const isInVocab = existing.has(d.word.toLowerCase());
+      const isSelected = this.dictSelected.has(d.word);
+      html += '<div class="dict-item ' + (isSelected ? 'selected' : '') + '" onclick="App.toggleDictItem(\'' + d.word + '\')">' +
+        '<input type="checkbox" ' + (isSelected ? 'checked' : '') + ' onclick="event.stopPropagation();App.toggleDictItem(\'' + d.word + '\')">' +
+        '<label>' +
+          '<div><strong>' + d.word + '</strong> ' + (isInVocab ? '<span style="color:#27ae60;font-size:11px;">✓ 已在词库</span>' : '') + ' <button class="speak-btn" onclick="event.stopPropagation();App.speak(\'' + d.word + '\')">🔊</button></div>' +
+          '<span class="phonetic">' + d.phonetic + ' ' + (d.partOfSpeech ? '<span style="color:#888;margin-left:4px;">' + d.partOfSpeech + '</span>' : '') + '</span>' +
+          '<span class="meaning">' + d.meaning + '</span>' +
+        '</label>' +
+      '</div>';
+    }
+    list.innerHTML = html;
+  },
+
+  toggleDictItem(word) {
+    if (this.dictSelected.has(word)) {
+      this.dictSelected.delete(word);
+    } else {
+      this.dictSelected.add(word);
+    }
+    this.renderDict();
+  },
+
+  selectAllDict() {
+    const search = document.getElementById('dict-search').value.trim().toLowerCase();
+    let filtered = BUILT_IN_DICT;
+    if (this.dictLevel !== 'all') filtered = filtered.filter(d => d.level === this.dictLevel);
+    if (search) filtered = filtered.filter(d => d.word.toLowerCase().includes(search) || d.meaning.includes(search));
+    filtered.forEach(d => this.dictSelected.add(d.word));
+    this.renderDict();
+  },
+
+  clearDictSelection() {
+    this.dictSelected.clear();
+    this.renderDict();
+  },
+
+  addSelectedFromDict() {
+    if (this.dictSelected.size === 0) {
+      alert('请先勾选单词');
+      return;
+    }
+    const existing = new Set(this.vocabulary.map(v => v.word.toLowerCase()));
+    let added = 0;
+    for (const word of this.dictSelected) {
+      const item = BUILT_IN_DICT.find(d => d.word === word);
+      if (item && !existing.has(item.word.toLowerCase())) {
+        this.vocabulary.push({
+          word: item.word,
+          phonetic: item.phonetic,
+          partOfSpeech: item.partOfSpeech || '',
+          meaning: item.meaning,
+          example: '',
+          status: 'new'
+        });
+        existing.add(item.word.toLowerCase());
+        added++;
+      }
+    }
+    this.dictSelected.clear();
+    this.saveData();
+    this.renderDict();
+    this.renderVocabPage();
+    this.renderLibraryList();
+    alert('✅ 已添加 ' + added + ' 个单词到词库！');
+  },
+
+  addDays(dateStr, days) {
+    const d = new Date(dateStr + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    return this.getLocalDateString(d);
+  },
+
+  getDatesBetween(startDate, endDate) {
+    const dates = [];
+    let current = startDate;
+    while (current <= endDate) {
+      dates.push(current);
+      current = this.addDays(current, 1);
+    }
+    return dates;
+  },
+
+  getReviewWordsForDate(forDate) {
+    const reviewWords = [];
+    const seen = new Set();
+    for (const interval of this.REVIEW_INTERVALS) {
+      const reviewDate = this.addDays(forDate, -interval);
+      for (const word of this.vocabulary) {
+        if (word.status === 'learning' && word.learnedDate === reviewDate && !seen.has(word.word)) {
+          reviewWords.push(word);
+          seen.add(word.word);
+        }
+      }
+    }
+    return reviewWords;
+  },
+
+  getPlanForDate(forDate, dailyCount) {
+    const newWords = this.vocabulary.filter(v => v.status === 'new').slice(0, dailyCount);
+    const reviewWords = this.getReviewWordsForDate(forDate);
+    return {newWords, reviewWords};
+  },
+
+  removePlansFromDate(startDate) {
+    const datesToRemove = Object.keys(this.schedule || {}).filter(date => date >= startDate).sort();
+    if (datesToRemove.length === 0) return;
+    const removedLearnDates = new Set(datesToRemove);
+    this.vocabulary.forEach(word => {
+      if (removedLearnDates.has(word.learnedDate)) {
+        word.status = 'new';
+        delete word.learnedDate;
+        delete word.reviewCount;
+      }
+    });
+    datesToRemove.forEach(date => delete this.schedule[date]);
+    for (const date of Object.keys(this.schedule || {})) {
+      const plan = this.schedule[date];
+      plan.reviewWords = (plan.reviewWords || []).filter(wordText => {
+        const word = this.vocabulary.find(v => v.word === wordText);
+        return word && word.status === 'learning';
+      });
+    }
+  },
+
+  generateToday() {
+    const date = this.getSelectedPlanDate();
+    document.getElementById('future-start-date').value = date;
+    document.getElementById('future-end-date').value = date;
+    const count = parseInt(document.getElementById('plan-count').value) || 5;
+
+    if (this.schedule[date]) {
+      if (!confirm(date + ' 已经有计划。覆盖这一天以及之后的旧计划，并从这一天重新安排吗？')) {
+        return;
+      }
+      this.removePlansFromDate(date);
+    }
+
+    const {newWords, reviewWords} = this.getPlanForDate(date, count);
+    if (newWords.length === 0 && reviewWords.length === 0) {
+      alert('这一天没有可安排的新词或复习词。');
+      return;
+    }
+    newWords.forEach(w => {
+      w.status = 'learning';
+      w.learnedDate = date;
+    });
+    this.progress.dailyNewCount = count;
+    this.progress.nextWordIndex = this.vocabulary.filter(v => v.status !== 'new').length;
+    this.schedule[date] = {
+      newWords: newWords.map(w => w.word),
+      reviewWords: reviewWords.map(w => w.word)
+    };
+    this.persistCurrentLibrary();
+    this.currentPlan = {date, newWords: [...newWords], reviewWords: [...reviewWords]};
+
+    this.renderPreview(date, newWords, reviewWords);
+
+    document.getElementById('export-btn').onclick = () => {
+      this.exportExcel(date, newWords, reviewWords);
+    };
+
+    this.renderVocabPage();
+    this.renderLibraryList();
+  },
+
+  generateFuture() {
+    const startInput = document.getElementById('future-start-date');
+    const endInput = document.getElementById('future-end-date');
+    const startDate = startInput.value;
+    const endDate = endInput.value;
+    const count = parseInt(document.getElementById('plan-count').value) || 5;
+
+    if (!startDate || !endDate) {
+      alert('请选择开始日期和结束日期');
+      return;
+    }
+    if (startDate > endDate) {
+      alert('开始日期不能晚于结束日期');
+      return;
+    }
+
+    const dates = this.getDatesBetween(startDate, endDate);
+    const overlappingDates = dates.filter(date => this.schedule[date]);
+    if (overlappingDates.length > 0) {
+      if (!confirm('这些日期已经有计划：' + overlappingDates.join('、') + '\n\n覆盖后会删除 ' + startDate + ' 以及之后的旧计划，并从 ' + startDate + ' 重新安排。是否继续？')) {
+        return;
+      }
+      this.removePlansFromDate(startDate);
+    }
+
+    const allNew = this.vocabulary.filter(v => v.status === 'new');
+    let actualDates = dates;
+    if (allNew.length === 0 && !dates.some(date => this.getReviewWordsForDate(date).length > 0)) {
+      alert('这个日期范围内没有可安排的新词或复习词。');
+      return;
+    }
+
+    const generatedNewByDate = {};
+    let exported = 0;
+    for (let i = 0; i < actualDates.length; i++) {
+      const d = actualDates[i];
+      const newWords = this.vocabulary.filter(v => v.status === 'new').slice(0, count);
+
+      newWords.forEach(w => {
+        w.status = 'learning';
+        w.learnedDate = d;
+      });
+
+      const reviewWords = this.getReviewWordsForDate(d);
+
+      this.schedule[d] = {
+        newWords: newWords.map(w => w.word),
+        reviewWords: reviewWords.map(w => w.word)
+      };
+      generatedNewByDate[d] = newWords;
+
+      exported++;
+    }
+
+    this.progress.dailyNewCount = count;
+    this.progress.nextWordIndex = this.vocabulary.filter(v => v.status !== 'new').length;
+    this.persistCurrentLibrary();
+    this.renderSchedulePage();
+    this.renderLibraryList();
+
+    // Export all to multi-sheet Excel
+    this.exportMultiSheet(startDate, exported, count, generatedNewByDate);
+    alert('✅ 已生成并保存 ' + exported + ' 天的计划（' + startDate + ' 至 ' + actualDates[actualDates.length - 1] + '）！本阶段每天新词 ' + count + ' 个，复习会衔接之前计划。');
+  },
+
+  exportMultiSheet(today, actualDays, count, simulated) {
+    const wb = XLSX.utils.book_new();
+
+    for (let i = 0; i < actualDays; i++) {
+      const d = this.addDays(today, i);
+      const plan = this.schedule[d] || {newWords: [], reviewWords: []};
+      const newWords = (plan.newWords || []).map(wordText => this.vocabulary.find(v => v.word === wordText)).filter(Boolean);
+      const reviewWords = (plan.reviewWords || []).map(wordText => this.vocabulary.find(v => v.word === wordText)).filter(Boolean);
+
+      const data = [];
+      const merges = [];
+      let r = 0;
+
+      data.push([d + ' 每日单词任务']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['根据艾宾浩斯遗忘曲线安排 | 新单词抄写 + 复习单词默写 | 请在纸上完成练习']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push([]); r++;
+
+      data.push(['🆕 新单词学习（今日新学 ' + newWords.length + ' 个）—— 看前几列，在后面抄写']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['序号', '英文单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '抄写3', '完成✓']); r++;
+      newWords.forEach((w, idx) => {
+        data.push([idx+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+      });
+      data.push([]); r++;
+
+      data.push(['📖 复习单词（今日复习 ' + reviewWords.length + ' 个）—— 看词性、音标和释义，在"默写单词"列写出英文']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['序号', '默写单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '默写检查', '完成✓']); r++;
+      reviewWords.forEach((w, idx) => {
+        data.push([idx+1, '', w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+      });
+      data.push([]); r++;
+
+      if (reviewWords.length > 0) {
+        data.push(['🔑 复习单词答案（默写完成后对照）']);
+        merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+        data.push(['序号', '英文单词', '音标', '词性', '中文释义', '', '', '', '']); r++;
+        reviewWords.forEach((w, idx) => {
+          data.push([idx+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '']); r++;
+        });
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      ws['!cols'] = [{wch:6},{wch:18},{wch:18},{wch:10},{wch:20},{wch:16},{wch:16},{wch:16},{wch:12}];
+      ws['!merges'] = merges;
+      ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0, scale: 100 };
+      ws['!pageMargins'] = { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+      XLSX.utils.book_append_sheet(wb, ws, d + '任务');
+    }
+
+    XLSX.writeFile(wb, '单词计划_' + today + '_共' + actualDays + '天.xlsx');
+  },
+
+  renderPreview(date, newWords, reviewWords) {
+    document.getElementById('plan-preview').classList.remove('hidden');
+    const div = document.getElementById('preview-content');
+
+    let html = '<p><strong>日期：</strong>' + date + ' | <strong>新词：</strong>' + newWords.length + ' 个 | <strong>复习：</strong>' + reviewWords.length + ' 个</p>';
+
+    if (newWords.length > 0) {
+      html += '<h4>🆕 新单词</h4><div class="word-list">';
+      for (const w of newWords) {
+        html += '<span class="word-tag">' + w.word + ' ' + (w.phonetic ? '[' + w.phonetic + ']' : '') + ' ' + (w.partOfSpeech ? '<' + w.partOfSpeech + '>' : '') + ' ' + (w.meaning ? '(' + w.meaning + ')' : '') + '</span>';
+      }
+      html += '</div>';
+    }
+
+    if (reviewWords.length > 0) {
+      html += '<h4 style="margin-top:16px;">📖 复习单词</h4><div class="word-list">';
+      for (const w of reviewWords) {
+        html += '<span class="word-tag review">' + w.word + ' ' + (w.phonetic ? '[' + w.phonetic + ']' : '') + ' ' + (w.partOfSpeech ? '<' + w.partOfSpeech + '>' : '') + ' ' + (w.meaning ? '(' + w.meaning + ')' : '') + '</span>';
+      }
+      html += '</div>';
+    }
+
+    if (newWords.length === 0 && reviewWords.length === 0) {
+      html += '<div class="empty-msg">没有新单词和复习单词，请检查词库是否为空</div>';
+    }
+
+    div.innerHTML = html;
+  },
+
+  exportExcel(dateStr, newWords, reviewWords) {
+    const data = [];
+    const merges = [];
+    let r = 0;
+
+    data.push([dateStr + ' 每日单词任务']);
+    merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+    data.push(['根据艾宾浩斯遗忘曲线安排 | 新单词抄写 + 复习单词默写 | 请在纸上完成练习']);
+    merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+    data.push([]); r++;
+
+    data.push(['🆕 新单词学习（今日新学 ' + newWords.length + ' 个）—— 看前几列，在后面抄写']);
+    merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+    data.push(['序号', '英文单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '抄写3', '完成✓']); r++;
+    newWords.forEach((w, i) => {
+      data.push([i+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+    });
+    data.push([]); r++;
+
+    data.push(['📖 复习单词（今日复习 ' + reviewWords.length + ' 个）—— 看词性、音标和释义，在"默写单词"列写出英文']);
+    merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+    data.push(['序号', '默写单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '默写检查', '完成✓']); r++;
+    reviewWords.forEach((w, i) => {
+      data.push([i+1, '', w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+    });
+    data.push([]); r++;
+
+    if (reviewWords.length > 0) {
+      data.push(['🔑 复习单词答案（默写完成后对照）']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['序号', '英文单词', '音标', '词性', '中文释义', '', '', '', '']); r++;
+      reviewWords.forEach((w, i) => {
+        data.push([i+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '']); r++;
+      });
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    ws['!cols'] = [{wch:6},{wch:18},{wch:18},{wch:10},{wch:20},{wch:16},{wch:16},{wch:16},{wch:12}];
+    ws['!merges'] = merges;
+      ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0, scale: 100 };
+      ws['!pageMargins'] = { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, dateStr + '单词任务');
+    XLSX.writeFile(wb, '单词任务_' + dateStr + '.xlsx');
+  },
+
+  exportPDF() {
+    if (!this.currentPlan) {
+      alert('请先生成计划（点击"生成开始日期当天计划"），再导出PDF。');
+      return;
+    }
+    const {date, newWords, reviewWords} = this.currentPlan;
+    this.renderPrintArea(date, newWords, reviewWords);
+    setTimeout(() => window.print(), 200);
+  },
+
+  renderPrintArea(date, newWords, reviewWords) {
+    const container = document.getElementById('print-content');
+    container.innerHTML = this.buildPrintHtml(date, newWords, reviewWords);
+  },
+
+  buildPrintHtml(date, newWords, reviewWords) {
+    let pages = [];
+
+    // 新词页
+    if (newWords.length > 0) {
+      let html = '<div class="print-page">' +
+        '<div class="print-title">📚 ' + date + ' 每日单词任务</div>' +
+        '<div class="print-subtitle">新单词学习 — 请抄写英文单词</div>' +
+        '<div class="print-section-title">🆕 新单词学习（今日新学 ' + newWords.length + ' 个）— 看前几列，在后面抄写</div>' +
+        '<table class="print-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th style="width:4%">序号</th>' +
+              '<th style="width:14%">英文单词</th>' +
+              '<th style="width:13%">音标</th>' +
+              '<th style="width:8%">词性</th>' +
+              '<th style="width:18%">中文释义</th>' +
+              '<th style="width:13%">抄写1</th>' +
+              '<th style="width:13%">抄写2</th>' +
+              '<th style="width:13%">抄写3</th>' +
+              '<th style="width:4%">✓</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>';
+      newWords.forEach((w, i) => {
+        html += '<tr>' +
+          '<td class="cell-center">' + (i+1) + '</td>' +
+          '<td class="cell-left">' + w.word + '</td>' +
+          '<td class="cell-left">' + (w.phonetic || '') + '</td>' +
+          '<td class="cell-center">' + (w.partOfSpeech || '') + '</td>' +
+          '<td class="cell-left">' + (w.meaning || '') + '</td>' +
+          '<td>' + this.makeLinesCell('') + '</td>' +
+          '<td>' + this.makeLinesCell('') + '</td>' +
+          '<td>' + this.makeLinesCell('') + '</td>' +
+          '<td class="cell-check">□</td>' +
+        '</tr>';
+      });
+      html += '</tbody></table></div>';
+      pages.push(html);
+    }
+
+    // 复习页
+    if (reviewWords.length > 0) {
+      let html = '<div class="print-page">' +
+        '<div class="print-title">📚 ' + date + ' 每日单词任务</div>' +
+        '<div class="print-subtitle">复习单词默写 — 根据音标和释义写出英文</div>' +
+        '<div class="print-section-title">📖 复习单词默写（今日复习 ' + reviewWords.length + ' 个）— 看词性、音标和释义，写出英文</div>' +
+        '<table class="print-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th style="width:4%">序号</th>' +
+              '<th style="width:14%">默写单词</th>' +
+              '<th style="width:13%">音标</th>' +
+              '<th style="width:8%">词性</th>' +
+              '<th style="width:18%">中文释义</th>' +
+              '<th style="width:13%">抄写1</th>' +
+              '<th style="width:13%">抄写2</th>' +
+              '<th style="width:13%">默写检查</th>' +
+              '<th style="width:4%">✓</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>';
+      reviewWords.forEach((w, i) => {
+        html += '<tr>' +
+          '<td class="cell-center">' + (i+1) + '</td>' +
+          '<td>' + this.makeLinesCell('') + '</td>' +
+          '<td class="cell-left">' + (w.phonetic || '') + '</td>' +
+          '<td class="cell-center">' + (w.partOfSpeech || '') + '</td>' +
+          '<td class="cell-left">' + (w.meaning || '') + '</td>' +
+          '<td>' + this.makeLinesCell('') + '</td>' +
+          '<td>' + this.makeLinesCell('') + '</td>' +
+          '<td>' + this.makeLinesCell('') + '</td>' +
+          '<td class="cell-check">□</td>' +
+        '</tr>';
+      });
+      html += '</tbody></table></div>';
+      pages.push(html);
+    }
+
+    // 答案页
+    if (reviewWords.length > 0) {
+      let html = '<div class="print-page">' +
+        '<div class="print-title">📚 ' + date + ' 每日单词任务</div>' +
+        '<div class="print-subtitle">复习单词答案 — 默写完成后对照</div>' +
+        '<div class="print-section-title answer-section">🔑 复习单词答案（默写完成后对照）</div>' +
+        '<table class="print-table">' +
+          '<thead>' +
+            '<tr>' +
+              '<th style="width:4%">序号</th>' +
+              '<th style="width:14%">英文单词</th>' +
+              '<th style="width:13%">音标</th>' +
+              '<th style="width:8%">词性</th>' +
+              '<th style="width:18%">中文释义</th>' +
+              '<th style="width:43%" colspan="4"></th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>';
+      reviewWords.forEach((w, i) => {
+        html += '<tr>' +
+          '<td class="cell-center">' + (i+1) + '</td>' +
+          '<td class="cell-left">' + w.word + '</td>' +
+          '<td class="cell-left">' + (w.phonetic || '') + '</td>' +
+          '<td class="cell-center">' + (w.partOfSpeech || '') + '</td>' +
+          '<td class="cell-left">' + (w.meaning || '') + '</td>' +
+          '<td colspan="4"></td>' +
+        '</tr>';
+      });
+      html += '</tbody></table></div>';
+      pages.push(html);
+    }
+
+    return pages.join('<div class="page-break"></div>');
+  },
+
+  makeLinesCell(text) {
+    return '<div class="lines-box">' +
+      '<div class="line-guide top"></div>' +
+      '<div class="line-guide upper"></div>' +
+      '<div class="line-guide middle"></div>' +
+      '<div class="line-guide base"></div>' +
+      (text ? '<div class="word-text">' + text + '</div>' : '') +
+    '</div>';
+  },
+
+  renderSchedulePage() {
+    const container = document.getElementById('schedule-list');
+    const dates = Object.keys(this.schedule).sort();
+    const displayDates = [...dates].sort((a, b) => b.localeCompare(a));
+    if (dates.length === 0) {
+      container.innerHTML = '<div class="empty-msg">还没有生成任何计划</div>';
+      return;
+    }
+
+    const startDate = dates[0];
+    const endDate = dates[dates.length - 1];
+    let totalNew = 0;
+    let totalReview = 0;
+    for (const d of displayDates) {
+      const plan = this.schedule[d];
+      totalNew += (plan.newWords || []).length;
+      totalReview += (plan.reviewWords || []).length;
+    }
+
+    let html = '<div class="card" style="background:#e8f0fe;">' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">' +
+        '<div><strong>📅 计划概览</strong></div>' +
+        '<div style="font-size:14px; color:#666;">' + startDate + ' 至 ' + endDate + ' | 共 ' + dates.length + ' 天 | 新词 ' + totalNew + ' 个 | 复习 ' + totalReview + ' 个</div>' +
+      '</div>' +
+      '<div class="form-row" style="grid-template-columns: 1fr 1fr; margin-top:12px;">' +
+        '<div>' +
+          '<label style="font-size:12px; color:#555;">导出开始日期</label>' +
+          '<input type="date" id="export-start-date" value="' + startDate + '" style="padding:6px; font-size:13px;">' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:12px; color:#555;">导出结束日期</label>' +
+          '<input type="date" id="export-end-date" value="' + endDate + '" style="padding:6px; font-size:13px;">' +
+        '</div>' +
+      '</div>' +
+      '<div class="actions" style="margin-top:12px;">' +
+        '<button class="primary" onclick="App.exportAllPlans()">📦 打包下载所有计划（多Sheet Excel）</button>' +
+        '<button class="secondary" onclick="App.exportPlanRange()">📅 导出选定日期范围</button>' +
+        '<button class="secondary" onclick="App.printAllPlans()">📄 打印所有计划</button>' +
+        '<button class="secondary" onclick="App.printSelectedPlans()">🖨️ 打印选中计划</button>' +
+        '<button class="secondary" onclick="App.selectAllPlans(true)">全选</button>' +
+        '<button class="secondary" onclick="App.selectAllPlans(false)">清空选择</button>' +
+        '<button class="danger" onclick="App.deleteAllPlans()">🗑️ 一键删除所有计划</button>' +
+        '<button class="danger" onclick="App.forceClearPlans()" style="background:#7f1d1d;">强制清空旧计划缓存</button>' +
+      '</div>' +
+    '</div>';
+
+    for (const d of displayDates) {
+      const plan = this.schedule[d];
+      const newCount = (plan.newWords || []).length;
+      const reviewCount = (plan.reviewWords || []).length;
+      const isToday = (d === this.getLocalDateString());
+      const tag = isToday ? '<span style="background:#27ae60;color:white;padding:2px 8px;border-radius:4px;font-size:12px;margin-left:8px;">今天</span>' : '';
+
+      html += '<div class="card">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; cursor:pointer;" onclick="App.togglePlanDetail(\'' + d + '\')">' +
+          '<div style="font-weight:600; font-size:16px; display:flex; align-items:center; gap:8px;"><input type="checkbox" class="plan-select" data-date="' + d + '" onclick="event.stopPropagation()"> <span>' + d + tag + '</span></div>' +
+          '<div style="font-size:14px; color:#666;">新词 ' + newCount + ' 个 | 复习 ' + reviewCount + ' 个</div>' +
+        '</div>' +
+        '<div id="plan-detail-' + d + '" class="hidden" style="margin-top:12px; border-top:1px solid #e0e0e0; padding-top:12px;">' +
+          '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">' +
+            '<button class="secondary" onclick="App.reexportPlan(\'' + d + '\')">📤 导出 Excel</button>' +
+            '<button class="secondary" onclick="App.printPlan(\'' + d + '\')">📄 打印/PDF</button>' +
+            '<button class="danger" onclick="App.deletePlan(\'' + d + '\')">🗑️ 删除</button>' +
+          '</div>';
+
+      // 显示新词详情
+      if (newCount > 0) {
+        html += '<h4 style="font-size:13px; color:#2B579A; margin:8px 0 4px;">🆕 新单词</h4><div class="word-list">';
+        for (const word of plan.newWords) {
+          const v = this.vocabulary.find(v => v.word === word);
+          if (v) {
+            html += '<span class="word-tag" title="' + (v.phonetic || '') + ' ' + (v.partOfSpeech || '') + ' ' + (v.meaning || '') + '">' + v.word + '</span>';
+          } else {
+            html += '<span class="word-tag">' + word + '</span>';
+          }
+        }
+        html += '</div>';
+      }
+
+      // 显示复习词详情
+      if (reviewCount > 0) {
+        html += '<h4 style="font-size:13px; color:#ef6c00; margin:12px 0 4px;">📖 复习单词</h4><div class="word-list">';
+        for (const word of plan.reviewWords) {
+          const v = this.vocabulary.find(v => v.word === word);
+          if (v) {
+            html += '<span class="word-tag review" title="' + (v.phonetic || '') + ' ' + (v.partOfSpeech || '') + ' ' + (v.meaning || '') + '">' + v.word + '</span>';
+          } else {
+            html += '<span class="word-tag review">' + word + '</span>';
+          }
+        }
+        html += '</div>';
+      }
+
+      html += '</div>' +
+        '</div>';
+    }
+
+    container.innerHTML = html;
+  },
+
+  togglePlanDetail(date) {
+    const el = document.getElementById('plan-detail-' + date);
+    if (el) {
+      el.classList.toggle('hidden');
+    }
+  },
+
+  printPlan(date) {
+    const plan = this.schedule[date];
+    if (!plan) return;
+    const newWords = this.vocabulary.filter(v => plan.newWords.includes(v.word));
+    const reviewWords = this.vocabulary.filter(v => plan.reviewWords.includes(v.word));
+    this.renderPrintArea(date, newWords, reviewWords);
+    setTimeout(() => window.print(), 200);
+  },
+
+  printAllPlans() {
+    const dates = Object.keys(this.schedule).sort();
+    const displayDates = [...dates].sort((a, b) => b.localeCompare(a));
+    if (dates.length === 0) {
+      alert('没有计划可以打印');
+      return;
+    }
+    let allHtml = '';
+    for (const d of displayDates) {
+      const plan = this.schedule[d];
+      const newWords = this.vocabulary.filter(v => plan.newWords.includes(v.word));
+      const reviewWords = this.vocabulary.filter(v => plan.reviewWords.includes(v.word));
+      allHtml += this.buildPrintHtml(d, newWords, reviewWords);
+      if (displayDates.indexOf(d) < displayDates.length - 1) {
+        allHtml += '<div class="page-break"></div>';
+      }
+    }
+    const container = document.getElementById('print-content');
+    container.innerHTML = allHtml;
+    setTimeout(() => window.print(), 200);
+  },
+
+  selectAllPlans(checked) {
+    document.querySelectorAll('.plan-select').forEach(box => {
+      box.checked = checked;
+    });
+  },
+
+  getSelectedPlanDates() {
+    return Array.from(document.querySelectorAll('.plan-select:checked'))
+      .map(box => box.dataset.date)
+      .filter(date => this.schedule[date])
+      .sort();
+  },
+
+  printSelectedPlans() {
+    const dates = this.getSelectedPlanDates();
+    if (dates.length === 0) {
+      alert('请先勾选要打印的计划日期。');
+      return;
+    }
+    let allHtml = '';
+    for (const d of dates) {
+      const plan = this.schedule[d];
+      const newWords = this.vocabulary.filter(v => plan.newWords.includes(v.word));
+      const reviewWords = this.vocabulary.filter(v => plan.reviewWords.includes(v.word));
+      allHtml += this.buildPrintHtml(d, newWords, reviewWords);
+      if (dates.indexOf(d) < dates.length - 1) {
+        allHtml += '<div class="page-break"></div>';
+      }
+    }
+    const container = document.getElementById('print-content');
+    container.innerHTML = allHtml;
+    setTimeout(() => window.print(), 200);
+  },
+  exportAllPlans() {
+    const dates = Object.keys(this.schedule).sort();
+    const displayDates = [...dates].sort((a, b) => b.localeCompare(a));
+    if (dates.length === 0) {
+      alert('没有计划可以导出');
+      return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    for (const d of displayDates) {
+      const plan = this.schedule[d];
+      const newWords = this.vocabulary.filter(v => plan.newWords.includes(v.word));
+      const reviewWords = this.vocabulary.filter(v => plan.reviewWords.includes(v.word));
+
+      const data = [];
+      const merges = [];
+      let r = 0;
+
+      data.push([d + ' 每日单词任务']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['根据艾宾浩斯遗忘曲线安排 | 新单词抄写 + 复习单词默写 | 请在纸上完成练习']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push([]); r++;
+
+      data.push(['🆕 新单词学习（今日新学 ' + newWords.length + ' 个）—— 看前几列，在后面抄写']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['序号', '英文单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '抄写3', '完成✓']); r++;
+      newWords.forEach((w, i) => {
+        data.push([i+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+      });
+      data.push([]); r++;
+
+      data.push(['📖 复习单词（今日复习 ' + reviewWords.length + ' 个）—— 看词性、音标和释义，在"默写单词"列写出英文']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['序号', '默写单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '默写检查', '完成✓']); r++;
+      reviewWords.forEach((w, i) => {
+        data.push([i+1, '', w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+      });
+      data.push([]); r++;
+
+      if (reviewWords.length > 0) {
+        data.push(['🔑 复习单词答案（默写完成后对照）']);
+        merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+        data.push(['序号', '英文单词', '音标', '词性', '中文释义', '', '', '', '']); r++;
+        reviewWords.forEach((w, i) => {
+          data.push([i+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '']); r++;
+        });
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      ws['!cols'] = [{wch:6},{wch:18},{wch:18},{wch:10},{wch:20},{wch:16},{wch:16},{wch:16},{wch:12}];
+      ws['!merges'] = merges;
+      ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0, scale: 100 };
+      ws['!pageMargins'] = { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+      XLSX.utils.book_append_sheet(wb, ws, d + '任务');
+    }
+
+    XLSX.writeFile(wb, '单词计划汇总_' + dates[0] + '_至_' + dates[dates.length - 1] + '.xlsx');
+    alert('✅ 已导出 ' + dates.length + ' 天的计划到同一个Excel文件（多Sheet）！');
+  },
+
+  exportPlanRange() {
+    const dates = Object.keys(this.schedule).sort();
+    const displayDates = [...dates].sort((a, b) => b.localeCompare(a));
+    if (dates.length === 0) {
+      alert('没有计划可以导出');
+      return;
+    }
+    
+    let start = document.getElementById('export-start-date').value;
+    let end = document.getElementById('export-end-date').value;
+    
+    // 如果没有选择日期，默认导出所有计划
+    if (!start) start = dates[0];
+    if (!end) end = dates[dates.length - 1];
+
+    const filtered = dates.filter(d => d >= start && d <= end);
+    if (filtered.length === 0) {
+      alert('该日期范围内没有计划');
+      return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    for (const d of filtered) {
+      const plan = this.schedule[d];
+      const newWords = this.vocabulary.filter(v => plan.newWords.includes(v.word));
+      const reviewWords = this.vocabulary.filter(v => plan.reviewWords.includes(v.word));
+
+      const data = [];
+      const merges = [];
+      let r = 0;
+
+      data.push([d + ' 每日单词任务']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['根据艾宾浩斯遗忘曲线安排 | 新单词抄写 + 复习单词默写 | 请在纸上完成练习']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push([]); r++;
+
+      data.push(['🆕 新单词学习（今日新学 ' + newWords.length + ' 个）—— 看前几列，在后面抄写']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['序号', '英文单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '抄写3', '完成✓']); r++;
+      newWords.forEach((w, i) => {
+        data.push([i+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+      });
+      data.push([]); r++;
+
+      data.push(['📖 复习单词（今日复习 ' + reviewWords.length + ' 个）—— 看词性、音标和释义，在"默写单词"列写出英文']);
+      merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+      data.push(['序号', '默写单词', '音标', '词性', '中文释义', '抄写1', '抄写2', '默写检查', '完成✓']); r++;
+      reviewWords.forEach((w, i) => {
+        data.push([i+1, '', w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '□']); r++;
+      });
+      data.push([]); r++;
+
+      if (reviewWords.length > 0) {
+        data.push(['🔑 复习单词答案（默写完成后对照）']);
+        merges.push({s:{r:r,c:0},e:{r:r,c:8}}); r++;
+        data.push(['序号', '英文单词', '音标', '词性', '中文释义', '', '', '', '']); r++;
+        reviewWords.forEach((w, i) => {
+          data.push([i+1, w.word, w.phonetic || '', w.partOfSpeech || '', w.meaning || '', '', '', '', '']); r++;
+        });
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      ws['!cols'] = [{wch:6},{wch:18},{wch:18},{wch:10},{wch:20},{wch:16},{wch:16},{wch:16},{wch:12}];
+      ws['!merges'] = merges;
+      ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0, scale: 100 };
+      ws['!pageMargins'] = { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+      XLSX.utils.book_append_sheet(wb, ws, d + '任务');
+    }
+
+    XLSX.writeFile(wb, '单词计划_' + start + '_至_' + end + '.xlsx');
+    alert('✅ 已导出 ' + filtered.length + ' 天的计划到同一个Excel文件！');
+  },
+
+  reexportPlan(dateStr) {
+    const plan = this.schedule[dateStr];
+    const newWords = this.vocabulary.filter(v => plan.newWords.includes(v.word));
+    const reviewWords = this.vocabulary.filter(v => plan.reviewWords.includes(v.word));
+    this.exportExcel(dateStr, newWords, reviewWords);
+  },
+
+  deletePlan(dateStr) {
+    if (!confirm('确定删除 ' + dateStr + ' 的计划？')) return;
+    delete this.schedule[dateStr];
+    this.saveData();
+    this.renderSchedulePage();
+  }
+};
+
+// 拖拽导入
+document.addEventListener('DOMContentLoaded', () => {
+  App.init();
+
+  const fileInput = document.getElementById('file-input');
+  const fileDrop = fileInput.parentElement;
+
+  fileDrop.addEventListener('dragover', e => { e.preventDefault(); fileDrop.style.borderColor = '#2B579A'; fileDrop.style.background = '#eef2f7'; });
+  fileDrop.addEventListener('dragleave', e => { e.preventDefault(); fileDrop.style.borderColor = '#c0c8d0'; fileDrop.style.background = '#fafbfc'; });
+  fileDrop.addEventListener('drop', e => {
+    e.preventDefault();
+    fileDrop.style.borderColor = '#c0c8d0'; fileDrop.style.background = '#fafbfc';
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      const event = { target: { files: files, value: '' } };
+      App.handleFileImport(event);
+    }
+  });
+});
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+

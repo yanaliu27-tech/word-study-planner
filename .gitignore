@@ -1,0 +1,12 @@
+.DS_Store
+Thumbs.db
+
+*.zip
+*.log
+
+dist/
+build/
+tmp/
+temp/
+
+node_modules/
